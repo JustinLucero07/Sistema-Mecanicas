@@ -2,13 +2,20 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, Check, Plus, Trash2 } from "lucide-react";
+import { ArrowLeft, Check, PenLine, Plus, Printer, Trash2 } from "lucide-react";
 import { api, ApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
+import { useToast } from "@/lib/toast";
 import { FLUJO_ORDEN, estadoOrden, etiqueta, formatoFechaHora, formatoKm, formatoMoneda, nombreCliente, nombreVehiculo } from "@/lib/format";
 import type { EstadoOrden, OrdenTrabajo, Repuesto } from "@/lib/types";
 import { puedeVerFinanzas } from "@/components/ProtectedShell";
-import { Alert, Badge, Button, Card, CardHeader, Field, Input, Plate, Select, Skeleton, Td, Textarea, Th, cn } from "@/components/ui";
+import { Alert, Badge, Button, ButtonLink, Card, CardHeader, Field, Input, Modal, Plate, Select, Skeleton, Td, Textarea, Th, cn } from "@/components/ui";
+import DamageMap, { leerDanos, type MarcaDano } from "@/components/DamageMap";
+import SignaturePad from "@/components/SignaturePad";
+import Asistente from "@/components/orden/Asistente";
+import ClientePanel from "@/components/orden/ClientePanel";
+import Cronometro from "@/components/orden/Cronometro";
+import InspeccionPanel from "@/components/orden/Inspeccion";
 
 type Mecanico = { id: number; nombre: string; rol: string; activo: boolean };
 
@@ -20,13 +27,15 @@ const EQUIVALE: Record<string, EstadoOrden> = { pendiente: "recepcion", en_proce
 
 export default function OrdenDetalle({ ordenId }: { ordenId: number }) {
   const { sesion } = useAuth();
+  const toast = useToast();
   const puedeCobrar = puedeVerFinanzas(sesion?.rol);
   const [orden, setOrden] = useState<OrdenTrabajo | null>(null);
   const [repuestos, setRepuestos] = useState<Repuesto[]>([]);
   const [mecanicos, setMecanicos] = useState<Mecanico[]>([]);
   const [error, setError] = useState<string | null>(null);
-  const [aviso, setAviso] = useState<string | null>(null);
   const [ocupado, setOcupado] = useState(false);
+  const [firmando, setFirmando] = useState<"cliente" | "entrega" | null>(null);
+  const [editandoDanos, setEditandoDanos] = useState<MarcaDano[] | null>(null);
 
   const [diagnostico, setDiagnostico] = useState("");
   const [trabajos, setTrabajos] = useState("");
@@ -53,13 +62,12 @@ export default function OrdenDetalle({ ordenId }: { ordenId: number }) {
       .catch(() => {});
   }, [ordenId, aplicar]);
 
-  async function ejecutar(accion: () => Promise<OrdenTrabajo>, mensaje: string) {
+  async function ejecutar(accion: () => Promise<OrdenTrabajo>, mensaje: string, deshacer?: () => void) {
     setError(null);
-    setAviso(null);
     setOcupado(true);
     try {
       aplicar(await accion());
-      setAviso(mensaje);
+      toast.ok(mensaje, deshacer ? { label: "Deshacer", onClick: deshacer } : undefined);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "No se pudo guardar el cambio. Inténtalo de nuevo.");
     } finally {
@@ -92,8 +100,44 @@ export default function OrdenDetalle({ ordenId }: { ordenId: number }) {
   const checklist = orden.checklist_recepcion;
   const numero = orden.numero_orden ?? `OT-${orden.id}`;
 
-  const cambiarEstado = (estado: EstadoOrden) =>
-    ejecutar(() => api.patch<OrdenTrabajo>(`/api/ordenes/${orden.id}`, { estado }), `La orden pasó a “${estadoOrden(estado).label}”.`);
+  const cambiarEstado = (estado: EstadoOrden) => {
+    const anterior = orden.estado;
+    return ejecutar(
+      () => api.patch<OrdenTrabajo>(`/api/ordenes/${orden.id}`, { estado }),
+      `La orden pasó a “${estadoOrden(estado).label}”.`,
+      estado === "entregado" ? undefined : () => ejecutar(() => api.patch<OrdenTrabajo>(`/api/ordenes/${orden.id}`, { estado: anterior }), "Cambio deshecho."),
+    );
+  };
+
+  async function guardarFirma(png: Blob) {
+    const tipo = firmando!;
+    const fd = new FormData();
+    fd.append("firma", png, "firma.png");
+    fd.append("tipo", tipo);
+    await ejecutar(() => api.postForm<OrdenTrabajo>(`/api/ordenes/${orden!.id}/firma`, fd), tipo === "entrega" ? "Firma de entrega guardada." : "Firma de recepción guardada.");
+    setFirmando(null);
+  }
+
+  async function guardarDanos() {
+    const c = orden!.checklist_recepcion;
+    await ejecutar(
+      () =>
+        api.post<OrdenTrabajo>(`/api/ordenes/${orden!.id}/checklist`, {
+          nivel_combustible: c?.nivel_combustible ?? 50,
+          radio: c?.radio ?? true,
+          herramientas: c?.herramientas ?? true,
+          gato_palanca: c?.gato_palanca ?? true,
+          llanta_emergencia: c?.llanta_emergencia ?? true,
+          antena: c?.antena ?? true,
+          documentos_vehiculo: c?.documentos_vehiculo ?? false,
+          observaciones_recepcion: c?.observaciones_recepcion ?? null,
+          firma_cliente_url: null,
+          danos_graficos_json: JSON.stringify(editandoDanos ?? []),
+        }),
+      "Croquis de daños guardado.",
+    );
+    setEditandoDanos(null);
+  }
 
   function elegirRepuesto(id: string) {
     const r = repuestos.find((x) => String(x.id) === id);
@@ -152,11 +196,19 @@ export default function OrdenDetalle({ ordenId }: { ordenId: number }) {
               </p>
             </div>
           </div>
-          {!cerrada && siguiente && (
-            <Button size="lg" disabled={ocupado} onClick={() => cambiarEstado(siguiente)}>
-              Pasar a {estadoOrden(siguiente).label.toLowerCase()}
-            </Button>
-          )}
+          <div className="flex flex-wrap items-center gap-2">
+            <ButtonLink href={`/imprimir/orden/${orden.id}?tipo=proforma`} target="_blank" variant="ghost" icon={Printer}>
+              Proforma
+            </ButtonLink>
+            <ButtonLink href={`/imprimir/orden/${orden.id}`} target="_blank" variant="secondary" icon={Printer}>
+              Imprimir orden
+            </ButtonLink>
+            {!cerrada && siguiente && (
+              <Button size="lg" disabled={ocupado} onClick={() => cambiarEstado(siguiente)}>
+                Pasar a {estadoOrden(siguiente).label.toLowerCase()}
+              </Button>
+            )}
+          </div>
           {cancelada && <Badge tone="bad">Orden cancelada</Badge>}
         </div>
 
@@ -188,7 +240,6 @@ export default function OrdenDetalle({ ordenId }: { ordenId: number }) {
       </Card>
 
       {error && <Alert>{error}</Alert>}
-      {aviso && <Alert tone="ok">{aviso}</Alert>}
 
       <div className="grid items-start gap-4 lg:grid-cols-[1fr_22rem]">
         <div className="space-y-4">
@@ -232,8 +283,55 @@ export default function OrdenDetalle({ ordenId }: { ordenId: number }) {
                   <p className="mt-0.5 text-ink">{checklist.observaciones_recepcion}</p>
                 </div>
               )}
+              <div className="border-t border-line pt-4">
+                <div className="mb-2 flex items-center justify-between">
+                  <p className="text-[0.87rem] font-semibold text-ink-2">Croquis de la carrocería</p>
+                  {!cerrada && editandoDanos === null && (
+                    <Button size="sm" variant="ghost" icon={PenLine} onClick={() => setEditandoDanos(leerDanos(checklist?.danos_graficos_json))}>
+                      Marcar daños
+                    </Button>
+                  )}
+                </div>
+                {editandoDanos !== null ? (
+                  <>
+                    <DamageMap marcas={editandoDanos} onChange={setEditandoDanos} />
+                    <div className="mt-3 flex justify-end gap-2">
+                      <Button variant="ghost" onClick={() => setEditandoDanos(null)}>
+                        Cancelar
+                      </Button>
+                      <Button onClick={guardarDanos} disabled={ocupado}>
+                        Guardar croquis
+                      </Button>
+                    </div>
+                  </>
+                ) : (
+                  <DamageMap marcas={leerDanos(checklist?.danos_graficos_json)} soloLectura />
+                )}
+              </div>
+              <div className="grid gap-3 border-t border-line pt-4 sm:grid-cols-2">
+                {(
+                  [
+                    ["cliente", "Firma del cliente al dejar el vehículo", orden.firma_cliente_url],
+                    ["entrega", "Firma del cliente al retirar", orden.firma_entrega_url],
+                  ] as const
+                ).map(([tipo, titulo, url]) => (
+                  <div key={tipo} className="rounded-lg border border-line p-3">
+                    <p className="text-[0.87rem] font-semibold text-ink-2">{titulo}</p>
+                    {url ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={url} alt={titulo} className="mt-2 h-20 w-full rounded bg-white object-contain" />
+                    ) : (
+                      <Button size="sm" variant="secondary" icon={PenLine} className="mt-2" disabled={orden.estado === "cancelado"} onClick={() => setFirmando(tipo)}>
+                        Firmar en pantalla
+                      </Button>
+                    )}
+                  </div>
+                ))}
+              </div>
             </div>
           </Card>
+
+          <InspeccionPanel orden={orden} onCambio={aplicar} />
 
           <Card>
             <CardHeader title="Diagnóstico y trabajo" description="Lo que quede aquí pasa al historial del vehículo." />
@@ -276,10 +374,14 @@ export default function OrdenDetalle({ ordenId }: { ordenId: number }) {
                   </thead>
                   <tbody className="divide-y divide-line">
                     {orden.detalles.map((d) => (
-                      <tr key={d.id}>
+                      <tr key={d.id} className={cn(d.aprobado === false && "opacity-55")}>
                         <Td>
-                          <p className="font-semibold">{d.descripcion}</p>
-                          <p className="text-[0.87rem] text-ink-3">{TIPO_LINEA[d.tipo] ?? etiqueta(d.tipo)}</p>
+                          <p className={cn("font-semibold", d.aprobado === false && "line-through")}>{d.descripcion}</p>
+                          <p className="flex items-center gap-2 text-[0.87rem] text-ink-3">
+                            {TIPO_LINEA[d.tipo] ?? etiqueta(d.tipo)}
+                            {d.aprobado === true && <Badge tone="ok">Aprobado</Badge>}
+                            {d.aprobado === false && <Badge tone="bad">Rechazado: no se cobra</Badge>}
+                          </p>
                         </Td>
                         <Td className="text-right text-ink-2">{d.cantidad}</Td>
                         <Td className="text-right text-ink-2">{formatoMoneda(d.precio_unitario)}</Td>
@@ -328,6 +430,9 @@ export default function OrdenDetalle({ ordenId }: { ordenId: number }) {
         </div>
 
         <div className="space-y-4 lg:sticky lg:top-20">
+          <Cronometro orden={orden} onCambio={aplicar} cerrada={cerrada} />
+          <Asistente orden={orden} onCambio={aplicar} cerrada={cerrada} />
+          <ClientePanel orden={orden} onCambio={aplicar} />
           <Card>
             <CardHeader title="Cobro" />
             <dl className="space-y-2 p-5 text-[0.93rem]">
@@ -421,6 +526,19 @@ export default function OrdenDetalle({ ordenId }: { ordenId: number }) {
           )}
         </div>
       </div>
+
+      <Modal
+        open={firmando !== null}
+        onClose={() => setFirmando(null)}
+        title={firmando === "entrega" ? "Firma de conformidad al retirar" : "Firma al dejar el vehículo"}
+        description={
+          firmando === "entrega"
+            ? "El cliente confirma que recibe el vehículo y el trabajo a conformidad."
+            : "El cliente confirma el estado del vehículo, los accesorios y los daños marcados."
+        }
+      >
+        {firmando && <SignaturePad onGuardar={guardarFirma} guardando={ocupado} />}
+      </Modal>
     </>
   );
 }

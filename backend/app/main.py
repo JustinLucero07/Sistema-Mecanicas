@@ -10,7 +10,23 @@ from app.core import integridad  # noqa: F401  registra las reglas de escritura
 from app.core.contexto import iniciar_peticion
 from app.core.integridad import ViolacionDeTenant
 from app.database import SessionLocal
-from app.routers import auth, auditoria, clientes, financiero, inventario, ordenes, reportes, usuarios, vehiculos
+from app.routers import (
+    admin,
+    agenda,
+    asistente,
+    auditoria,
+    auth,
+    clientes,
+    financiero,
+    inventario,
+    notificaciones,
+    ordenes,
+    publico,
+    reportes,
+    taller,
+    usuarios,
+    vehiculos,
+)
 from app.services.storage import AlmacenamientoNoDisponible, ArchivoInvalido
 
 settings = get_settings()
@@ -81,6 +97,12 @@ app.include_router(inventario.router)
 app.include_router(financiero.router)
 app.include_router(reportes.router)
 app.include_router(auditoria.router)
+app.include_router(agenda.router)
+app.include_router(taller.router)
+app.include_router(notificaciones.router)
+app.include_router(publico.router)
+app.include_router(asistente.router)
+app.include_router(admin.router)
 
 
 @app.get("/api/health")

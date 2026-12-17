@@ -1,4 +1,4 @@
-from sqlalchemy import Boolean, ForeignKey, String, Text
+from sqlalchemy import Boolean, ForeignKey, Numeric, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database import Base
@@ -20,6 +20,10 @@ class Organizacion(Base, TimestampMixin):
     logo_url: Mapped[str | None] = mapped_column(String(500))
     plan: Mapped[str] = mapped_column(String(30), default="PRO")  # FREE, BASIC, PRO, ENTERPRISE
     activo: Mapped[bool] = mapped_column(Boolean, default=True)
+    # Configuración del negocio
+    iva_pct: Mapped[float] = mapped_column(Numeric(5, 2), default=15, server_default="15")
+    comision_pct: Mapped[float] = mapped_column(Numeric(5, 2), default=10, server_default="10")  # sobre mano de obra
+    mensaje_pie: Mapped[str | None] = mapped_column(String(255))  # se imprime al pie de órdenes y proformas
 
     sucursales = relationship("Sucursal", back_populates="organizacion", cascade="all, delete-orphan")
     usuarios = relationship("Usuario", back_populates="organizacion")

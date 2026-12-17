@@ -57,6 +57,7 @@ export interface Vehiculo {
   kilometraje_actual: number | null;
   kilometraje_anterior?: number | null;
   proximo_mantenimiento_km?: number | null;
+  proximo_mantenimiento_fecha?: string | null;
   estado?: string | null;
   foto_placa_url: string | null;
   notas?: string | null;
@@ -110,6 +111,8 @@ export interface DetalleOrden {
   precio_unitario: number;
   subtotal: number;
   repuesto_id: number | null;
+  costo_unitario?: number;
+  aprobado?: boolean | null;
 }
 
 export interface Foto {
@@ -127,8 +130,54 @@ export interface ChecklistRecepcion {
   herramientas: boolean;
   gato_palanca: boolean;
   llanta_emergencia: boolean;
+  antena?: boolean;
+  documentos_vehiculo?: boolean;
+  danos_graficos_json?: string | null;
   observaciones_recepcion?: string | null;
   firma_cliente_url?: string | null;
+}
+
+export type EstadoInspeccion = "bueno" | "revisar" | "deficiente" | "requiere_reparacion";
+
+export interface Inspeccion {
+  id: number;
+  orden_id: number;
+  observaciones: string | null;
+  creado_en?: string;
+  detalles: { id: number; sistema: string; estado: EstadoInspeccion; observacion: string | null; foto_url: string | null }[];
+}
+
+export interface RegistroTiempo {
+  id: number;
+  mecanico_id: number;
+  inicio: string;
+  fin: string | null;
+  nota?: string | null;
+}
+
+export interface EnlaceCliente {
+  url: string;
+  mensaje: string;
+  whatsapp_url: string;
+  telefono: string | null;
+}
+
+export interface Notificacion {
+  id: number;
+  tipo: string;
+  titulo: string;
+  mensaje: string | null;
+  enlace: string | null;
+  leida_en: string | null;
+  creado_en: string;
+}
+
+export interface Pendiente {
+  tipo: string;
+  nivel: "alta" | "media" | "info";
+  titulo: string;
+  detalle: string | null;
+  enlace: string | null;
 }
 
 export interface OrdenTrabajo {
@@ -160,8 +209,23 @@ export interface OrdenTrabajo {
   detalles: DetalleOrden[];
   fotos: Foto[];
   checklist_recepcion?: ChecklistRecepcion | null;
+  inspecciones?: Inspeccion[];
   vehiculo?: Vehiculo;
   cliente?: Cliente;
+  firma_cliente_url?: string | null;
+  firma_entrega_url?: string | null;
+  token_publico?: string | null;
+  cotizacion_estado?: "borrador" | "enviada" | "vista" | "aprobada" | "rechazada" | null;
+  cotizacion_enviada_en?: string | null;
+  cotizacion_respondida_en?: string | null;
+  seguimiento_visto_en?: string | null;
+  cliente_avisado_listo_en?: string | null;
+  calificacion?: number | null;
+  comentario_cliente?: string | null;
+  segundos_trabajados?: number;
+  cronometro_activo?: boolean;
+  registros_tiempo?: RegistroTiempo[];
+  actualizado_en?: string | null;
 }
 
 export interface Repuesto {
@@ -177,6 +241,8 @@ export interface Repuesto {
   precio_venta: number;
   unidad: string | null;
   ubicacion?: string | null;
+  barcode?: string | null;
+  proveedor_id?: number | null;
 }
 
 export interface Proveedor {
@@ -186,6 +252,8 @@ export interface Proveedor {
   contacto: string | null;
   telefono: string | null;
   email: string | null;
+  direccion?: string | null;
+  notas?: string | null;
 }
 
 export interface ResumenMensual {

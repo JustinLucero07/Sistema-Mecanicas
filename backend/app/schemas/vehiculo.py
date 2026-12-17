@@ -1,5 +1,5 @@
 from app.schemas.comunes import UrlArchivo
-from datetime import datetime
+from datetime import date, datetime
 
 from pydantic import BaseModel, ConfigDict
 
@@ -39,6 +39,7 @@ class VehiculoBase(BaseModel):
     kilometraje_actual: int | None = None
     kilometraje_anterior: int | None = None
     proximo_mantenimiento_km: int | None = None
+    proximo_mantenimiento_fecha: date | None = None
     estado: str | None = "activo"
     notas: str | None = None
 
@@ -59,6 +60,7 @@ class VehiculoUpdate(BaseModel):
     transmision: str | None = None
     kilometraje_actual: int | None = None
     proximo_mantenimiento_km: int | None = None
+    proximo_mantenimiento_fecha: date | None = None
     estado: str | None = None
     notas: str | None = None
     cliente_id: int | None = None

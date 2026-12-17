@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'models/models.dart';
+import 'glass.dart';
 import 'theme.dart';
 import 'utils/format.dart';
 
@@ -130,19 +131,13 @@ class Panel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.c;
-    return Material(
-      color: c.surface,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-        side: BorderSide(color: c.line),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(padding: padding, child: child),
-      ),
+    final panel = Vidrio(
+      desenfoque: false,
+      radio: BorderRadius.circular(20),
+      padding: padding,
+      child: child,
     );
+    return onTap == null ? panel : Rebote(onTap: onTap, child: panel);
   }
 }
 
@@ -164,7 +159,7 @@ class Aviso extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       decoration: BoxDecoration(
         color: fondo,
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(16),
       ),
       child: Text(
         texto,

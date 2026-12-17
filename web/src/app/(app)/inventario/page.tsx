@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import PrediccionYProveedores from "@/components/inventario/PrediccionYProveedores";
 import { Boxes, Plus, Search } from "lucide-react";
 import { api, ApiError } from "@/lib/api";
 import { formatoMoneda } from "@/lib/format";
@@ -193,6 +194,8 @@ export default function InventarioPage() {
         )}
       </Card>
 
+
+      <PrediccionYProveedores />
       <Modal open={nuevoOpen} onClose={() => setNuevoOpen(false)} title="Nuevo repuesto" width="max-w-xl">
         <form onSubmit={crearRepuesto} className="space-y-4">
           <Field label="Nombre">

@@ -134,3 +134,20 @@ def url_firmada(referencia: str | None) -> str | None:
     except (BotoCoreError, ClientError):
         log.exception("No se pudo firmar la URL de %s", clave)
         return None
+
+
+def subir_documento(contenido: bytes, carpeta: str) -> str:
+    """Sube un PDF tal cual o, si es imagen, la limpia como cualquier foto."""
+    settings = get_settings()
+    if not contenido.startswith(b"%PDF"):
+        return subir_archivo(contenido, carpeta)
+    if len(contenido) > settings.max_subida_mb * 1024 * 1024:
+        raise ArchivoInvalido(f"El archivo supera {settings.max_subida_mb} MB")
+    clave = f"{carpeta}/{uuid.uuid4().hex}.pdf"
+    try:
+        ensure_bucket()
+        get_s3_client().put_object(Bucket=settings.s3_bucket, Key=clave, Body=contenido, ContentType="application/pdf")
+    except (BotoCoreError, ClientError) as exc:
+        log.exception("No se pudo subir %s al almacenamiento", clave)
+        raise AlmacenamientoNoDisponible("No se pudo guardar el archivo. Inténtalo de nuevo en unos minutos.") from exc
+    return f"{PREFIJO_CLAVE}{clave}"

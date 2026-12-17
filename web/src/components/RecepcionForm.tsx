@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import DamageMap, { type MarcaDano } from "@/components/DamageMap";
 import { Plus, Trash2 } from "lucide-react";
 import { api, ApiError } from "@/lib/api";
 import { formatoKm, formatoMoneda } from "@/lib/format";
@@ -46,6 +47,7 @@ export default function RecepcionForm({ vehiculo, onCancel }: { vehiculo: Vehicu
     documentos_vehiculo: false,
   });
   const [danos, setDanos] = useState("");
+  const [marcas, setMarcas] = useState<MarcaDano[]>([]);
   const [lineas, setLineas] = useState<Linea[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [guardando, setGuardando] = useState(false);
@@ -75,7 +77,7 @@ export default function RecepcionForm({ vehiculo, onCancel }: { vehiculo: Vehicu
             cantidad: Number(l.cantidad || "1"),
             precio_unitario: Number(l.precio_unitario),
           })),
-        checklist: { nivel_combustible: combustible, ...accesorios, observaciones_recepcion: danos.trim() || null },
+        checklist: { nivel_combustible: combustible, ...accesorios, observaciones_recepcion: danos.trim() || null, danos_graficos_json: marcas.length ? JSON.stringify(marcas) : null },
       });
       router.push(`/ordenes/${orden.id}`);
     } catch (err) {
@@ -136,6 +138,11 @@ export default function RecepcionForm({ vehiculo, onCancel }: { vehiculo: Vehicu
             </label>
           ))}
         </div>
+      </fieldset>
+
+      <fieldset>
+        <legend className="mb-1.5 text-[0.87rem] font-semibold text-ink-2">Croquis de daños</legend>
+        <DamageMap marcas={marcas} onChange={setMarcas} />
       </fieldset>
 
       <Field label="Daños visibles" hint="Rayones, golpes, vidrios o luces rotas. Protege al taller ante reclamos.">

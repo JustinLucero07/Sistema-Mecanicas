@@ -9,13 +9,40 @@ Plataforma SaaS profesional, moderna y escalable para la gestión operativa y fi
 - **Arquitectura SaaS Multi-Tenant Nativa**: Aislamiento estricto de datos por organización (`organization_id`) y soporte para múltiples sucursales (`sucursales`).
 - **Ficha Clínica del Vehículo & Línea de Tiempo (Timeline)**: Registro inmutable de intervenciones mecánicas, kilometraje, diagnósticos, repuestos reemplazados, mecánicos asignados y costos.
 - **Identificación por placa**: la app envía la foto al servidor, que detecta la placa (YOLO) y la lee (OCR). La placa leída siempre se muestra para confirmarla o corregirla antes de buscar. **Pendiente:** el modelo YOLO aún no está entrenado ni instalado (`PLATE_MODEL_PATH`); hasta entonces la lectura por foto responde 503 y la placa se escribe a mano. No hay reconocimiento en el teléfono.
-- **Órdenes de Trabajo (Workflow)**: Estados de reparación (Recepción, Diagnóstico, Esperando aprobación, Esperando repuestos, En reparación, Control de calidad, Listo para entregar, Entregado, Cancelado), desglose de mano de obra y repuestos, y control de saldos. La firma digital tiene campo en la base de datos pero aún no tiene pantalla.
-- **Recepción 360° & Checklist Visual**: Nivel de combustible, accesorios (gato, herramientas, llanta de emergencia) y notas de daños visibles.
+- **Órdenes de Trabajo (Workflow)**: Estados de reparación (Recepción, Diagnóstico, Esperando aprobación, Esperando repuestos, En reparación, Control de calidad, Listo para entregar, Entregado, Cancelado), desglose de mano de obra y repuestos, control de saldos, firma del cliente en pantalla al recibir y al entregar, y orden, proforma y calcomanía QR imprimibles.
+- **Recepción 360° & Checklist Visual**: Nivel de combustible, accesorios, croquis de la carrocería donde se marcan rayones, golpes y abolladuras con un toque, e inspección multipunto en semáforo.
 - **Inventario y Kardex Automatizado**: Repuestos con SKU, código de barras, stock mínimo, precio y deducción automática de existencias al utilizarse en órdenes de trabajo.
 - **Finanzas y Caja Diaria**: Ingresos, abonos parciales, egresos por categorías, cuadre de caja diaria y balances de rentabilidad mensual.
+
+### Fase 2: lo que se ve en una demostración
+
+- **Seguimiento en vivo para el cliente** (`/s/<token>`): enlace sin contraseña que se envía por WhatsApp, con la etapa actual, fotos, inspección y saldo. Se actualiza solo.
+- **Aprobación del presupuesto con un toque**: el cliente aprueba o quita cada ítem desde su celular; lo rechazado no se cobra y el repuesto vuelve a bodega. La orden pasa sola a "En reparación".
+- **Calificación** de 1 a 5 al entregar, con invitación a reseñar en Google Maps.
+- **Tablero arrastrable** (cambiar estado arrastrando la tarjeta, con "Deshacer"), **modo TV** (`/tv`) para la pantalla del taller y **paleta de comandos** (Ctrl K).
+- **Panel "Necesitan tu atención"**: aprobaciones demoradas, autos listos sin avisar, caja sin abrir, cobros vencidos, calificaciones bajas.
+- **Notificaciones internas** (campana en web y móvil).
+
+### Fase 3: operación diaria
+
+- **Agenda de citas y puestos de trabajo (bahías)**, con recordatorio por WhatsApp y "llegó: abrir orden".
+- **Cronómetro por orden**: tiempo real trabajado por mecánico, alimenta productividad y rentabilidad.
+- **Comisiones** calculadas solas al entregar (porcentaje configurable sobre mano de obra) y liquidación en un clic.
+- **Recordatorios de mantenimiento**: estima el kilometraje de hoy con el ritmo de uso del vehículo y prepara el mensaje.
+- **Cuentas por cobrar y por pagar** con abonos y recordatorio de cobro.
+- **Documentos del vehículo** (matrícula, seguro, facturas en PDF o foto).
+
+### Fase 4: escalar el negocio
+
+- **Reportes**: margen real por orden, ganancia por hora, productividad del equipo, satisfacción y mejores clientes.
+- **Predicción de inventario**: cuántos días dura cada repuesto y pedido sugerido por proveedor, enviable por WhatsApp.
+- **Asistente de diagnóstico con IA** (opcional, `ANTHROPIC_API_KEY`): causas probables, cómo verificarlas, preguntas al cliente y presupuesto sugerido con el inventario.
+- **Configuración del taller** (logo, IVA, comisión, pie de documentos) y **sucursales**.
+- **Panel de plataforma** (`/plataforma`, solo superadmin): alta, plan y suspensión de talleres sin consola.
+
 - **Apps Web y Móvil**:
   - **Web PWA (Next.js 16 + React 19 + Tailwind CSS)**: Dashboard administrativo para dueños, gerentes y recepción.
-  - **Móvil (Flutter 3.44 + Dart 3.12)**: App táctil para mecánicos de patio con botones grandes y cámara.
+  - **Móvil (Flutter 3.44 + Dart 3.12)**: App para mecánicos de patio con diseño de vidrio translúcido (barra de pestañas flotante, títulos grandes, vibración háptica), trabajo activo con cronómetro, deslizar para avanzar de estado, fotos de recepción guiadas, firma en pantalla, escáner de códigos de barras de repuestos y modo sin conexión (lee lo último guardado y envía los cambios al volver la señal).
 
 ---
 
@@ -84,7 +111,7 @@ pip install -r requirements-dev.txt
 .venv/bin/python seed.py
 
 # Ejecutar servidor de desarrollo
-.venv/bin/uvicorn app.main:app --reload --port 8001
+.venv/bin/uvicorn app.main:app --reload --port 8010
 ```
 
 #### Ejecutar Pruebas Automatizadas
@@ -106,8 +133,8 @@ npm run dev   # Disponible en http://localhost:3000
 ```bash
 cd mobile
 flutter pub get
-flutter run --dart-define=API_URL=http://10.0.2.2:8001   # Emulador Android
-# O en dispositivo físico: --dart-define=API_URL=http://TU_IP_LOCAL:8001
+flutter run --dart-define=API_URL=http://10.0.2.2:8010   # Emulador Android
+# O en dispositivo físico: --dart-define=API_URL=http://TU_IP_LOCAL:8010
 ```
 
 ---

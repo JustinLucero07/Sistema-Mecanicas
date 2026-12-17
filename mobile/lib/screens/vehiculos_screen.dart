@@ -113,7 +113,7 @@ class _VehiculosScreenState extends State<VehiculosScreen> {
                                 ],
                               )
                             : ListView.separated(
-                                padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+                                padding: const EdgeInsets.fromLTRB(16, 0, 16, 130),
                                 itemCount: lista.length,
                                 separatorBuilder: (_, _) => const SizedBox(height: 10),
                                 itemBuilder: (context, i) {

@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import CuentasYComisiones from "@/components/finanzas/CuentasYComisiones";
 import { Minus, Plus, Receipt } from "lucide-react";
 import { api, ApiError } from "@/lib/api";
 import { etiqueta, formatoFecha, formatoMoneda, nombreCategoria } from "@/lib/format";
@@ -271,6 +272,11 @@ export default function FinancieroPage() {
         </Card>
       </div>
 
+
+      <section className="space-y-3">
+        <h2 className="font-display text-2xl font-semibold">Cuentas y comisiones</h2>
+        <CuentasYComisiones />
+      </section>
       <Modal open={modal === "ingresos"} onClose={() => setModal(null)} title="Registrar ingreso" description="Para dinero que no viene del cobro de una orden." width="max-w-md">
         <form
           className="space-y-4"

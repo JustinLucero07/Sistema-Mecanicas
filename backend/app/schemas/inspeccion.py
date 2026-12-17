@@ -3,6 +3,7 @@ from datetime import datetime
 from pydantic import BaseModel, ConfigDict
 
 from app.models.base import EstadoInspeccionItem
+from app.schemas.comunes import UrlArchivo
 
 
 class ChecklistRecepcionCreate(BaseModel):
@@ -35,6 +36,7 @@ class DetalleInspeccionCreate(BaseModel):
 class DetalleInspeccionOut(DetalleInspeccionCreate):
     model_config = ConfigDict(from_attributes=True)
     id: int
+    foto_url: UrlArchivo = None
 
 
 class InspeccionCreate(BaseModel):

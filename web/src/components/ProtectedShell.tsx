@@ -4,8 +4,14 @@ import { useEffect, useState } from "react";
 import { useRouter, usePathname } from "next/navigation";
 import Link from "next/link";
 import {
+  BarChart3,
+  BellRing,
   Boxes,
+  Building2,
+  CalendarDays,
   History,
+  Monitor,
+  Settings,
   UserCog,
   CarFront,
   ClipboardList,
@@ -25,6 +31,8 @@ import { useAuth } from "@/lib/auth-context";
 import { useTheme } from "@/lib/theme-context";
 import { etiqueta } from "@/lib/format";
 import type { Rol } from "@/lib/types";
+import CommandPalette from "@/components/CommandPalette";
+import NotificationBell from "@/components/NotificationBell";
 import ScannerModal from "@/components/ScannerModal";
 import TerminosGate from "@/components/TerminosGate";
 import { Button, cn } from "@/components/ui";
@@ -32,15 +40,20 @@ import { Button, cn } from "@/components/ui";
 const ROLES_ADMIN: Rol[] = ["superadmin", "admin_taller", "admin"];
 const ROLES_FINANZAS: Rol[] = ["superadmin", "admin_taller", "admin", "gerente", "contabilidad", "cajero"];
 
-const NAV: { href: string; label: string; icon: LucideIcon; roles?: Rol[] }[] = [
-  { href: "/dashboard", label: "Taller", icon: LayoutGrid },
-  { href: "/ordenes", label: "Órdenes", icon: ClipboardList },
-  { href: "/vehiculos", label: "Vehículos", icon: CarFront },
-  { href: "/clientes", label: "Clientes", icon: Users },
-  { href: "/inventario", label: "Inventario", icon: Boxes },
-  { href: "/financiero", label: "Caja y finanzas", icon: Wallet, roles: ROLES_FINANZAS },
-  { href: "/usuarios", label: "Equipo", icon: UserCog, roles: ROLES_ADMIN },
-  { href: "/actividad", label: "Actividad", icon: History, roles: ROLES_ADMIN },
+const NAV: { href: string; label: string; icon: LucideIcon; roles?: Rol[]; grupo: string }[] = [
+  { href: "/dashboard", label: "Taller", icon: LayoutGrid, grupo: "Día a día" },
+  { href: "/ordenes", label: "Órdenes", icon: ClipboardList, grupo: "Día a día" },
+  { href: "/agenda", label: "Agenda", icon: CalendarDays, grupo: "Día a día" },
+  { href: "/vehiculos", label: "Vehículos", icon: CarFront, grupo: "Día a día" },
+  { href: "/clientes", label: "Clientes", icon: Users, grupo: "Día a día" },
+  { href: "/recordatorios", label: "Recordatorios", icon: BellRing, grupo: "Día a día" },
+  { href: "/inventario", label: "Inventario", icon: Boxes, grupo: "Negocio" },
+  { href: "/financiero", label: "Caja y finanzas", icon: Wallet, roles: ROLES_FINANZAS, grupo: "Negocio" },
+  { href: "/reportes", label: "Reportes", icon: BarChart3, roles: ROLES_FINANZAS, grupo: "Negocio" },
+  { href: "/usuarios", label: "Equipo", icon: UserCog, roles: ROLES_ADMIN, grupo: "Administración" },
+  { href: "/configuracion", label: "Configuración", icon: Settings, roles: ROLES_ADMIN, grupo: "Administración" },
+  { href: "/actividad", label: "Actividad", icon: History, roles: ROLES_ADMIN, grupo: "Administración" },
+  { href: "/plataforma", label: "Talleres (SaaS)", icon: Building2, roles: ["superadmin"], grupo: "Administración" },
 ];
 
 export function esAdmin(rol: Rol | undefined): boolean {
@@ -69,7 +82,7 @@ export default function ProtectedShell({ children }: { children: React.ReactNode
   const pathname = usePathname();
   const [scannerOpen, setScannerOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
-  const [busqueda, setBusqueda] = useState("");
+  const [paletaOpen, setPaletaOpen] = useState(false);
 
   useEffect(() => {
     if (!cargando && !sesion) router.replace("/login");
@@ -79,7 +92,7 @@ export default function ProtectedShell({ children }: { children: React.ReactNode
     function onKeyDown(e: KeyboardEvent) {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
-        document.getElementById("busqueda-global")?.focus();
+        setPaletaOpen((p) => !p);
       }
     }
     window.addEventListener("keydown", onKeyDown);
@@ -94,19 +107,15 @@ export default function ProtectedShell({ children }: { children: React.ReactNode
 
   const items = NAV.filter((item) => !item.roles || item.roles.includes(sesion.rol));
 
-  function onBuscar(e: React.FormEvent) {
-    e.preventDefault();
-    const q = busqueda.trim();
-    if (q) router.push(`/vehiculos?q=${encodeURIComponent(q)}`);
-  }
-
   const navegacion = (
     <nav className="flex flex-col gap-0.5" aria-label="Secciones">
-      {items.map(({ href, label, icon: Icon }) => {
+      {items.map(({ href, label, icon: Icon, grupo }, i) => {
         const activo = pathname?.startsWith(href);
+        const cabecera = i === 0 || items[i - 1].grupo !== grupo;
         return (
+          <div key={href}>
+          {cabecera && <p className={cn("px-3 pb-1 text-[0.72rem] font-semibold tracking-wider text-ink-3 uppercase", i > 0 && "pt-4")}>{grupo}</p>}
           <Link
-            key={href}
             href={href}
             onClick={() => setMenuOpen(false)}
             aria-current={activo ? "page" : undefined}
@@ -118,6 +127,7 @@ export default function ProtectedShell({ children }: { children: React.ReactNode
             <Icon className="size-[1.15rem]" aria-hidden />
             {label}
           </Link>
+          </div>
         );
       })}
     </nav>
@@ -159,20 +169,21 @@ export default function ProtectedShell({ children }: { children: React.ReactNode
             <Menu className="size-5" />
           </button>
 
-          <form onSubmit={onBuscar} role="search" className="relative max-w-md flex-1">
-            <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-ink-3" aria-hidden />
-            <input
-              id="busqueda-global"
-              value={busqueda}
-              onChange={(e) => setBusqueda(e.target.value)}
-              placeholder="Buscar placa, VIN o cliente"
-              aria-label="Buscar placa, VIN o cliente"
-              className="h-9 w-full rounded-lg border border-line bg-surface pr-14 pl-9 text-[0.93rem] placeholder:text-ink-3 focus:border-brand focus:ring-2 focus:ring-brand/25 focus:outline-none"
-            />
-            <kbd className="pointer-events-none absolute top-1/2 right-2.5 hidden -translate-y-1/2 rounded border border-line px-1.5 font-sans text-[0.75rem] text-ink-3 sm:block">
+          <button
+            onClick={() => setPaletaOpen(true)}
+            className="relative flex h-9 max-w-md flex-1 items-center rounded-lg border border-line bg-surface pr-14 pl-9 text-left text-[0.93rem] text-ink-3 transition-colors hover:border-line-strong"
+          >
+            <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2" aria-hidden />
+            Buscar placa, cliente, orden o acción
+            <kbd className="pointer-events-none absolute top-1/2 right-2.5 hidden -translate-y-1/2 rounded border border-line px-1.5 font-sans text-[0.75rem] sm:block">
               Ctrl K
             </kbd>
-          </form>
+          </button>
+
+          <a href="/tv" target="_blank" title="Modo TV para la pantalla del taller" aria-label="Abrir modo TV" className="hidden rounded-lg p-2 text-ink-2 hover:bg-raised hover:text-ink md:block">
+            <Monitor className="size-[1.15rem]" />
+          </a>
+          <NotificationBell />
 
           <button
             onClick={toggleTheme}
@@ -206,6 +217,7 @@ export default function ProtectedShell({ children }: { children: React.ReactNode
       )}
 
       <ScannerModal open={scannerOpen} onClose={() => setScannerOpen(false)} />
+      {paletaOpen && <CommandPalette onClose={() => setPaletaOpen(false)} onEscanear={() => setScannerOpen(true)} />}
     </div>
   );
 }

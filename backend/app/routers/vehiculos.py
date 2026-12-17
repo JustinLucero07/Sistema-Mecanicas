@@ -6,10 +6,11 @@ from sqlalchemy.orm import Session
 
 from app.core.deps import get_current_tenant_id, require_staff
 from app.database import get_db
-from app.models.base import TipoFoto
+from app.models.base import TipoDocumento, TipoFoto
 from app.models.orden import DetalleOrden, OrdenTrabajo
-from app.models.vehiculo import FotoVehiculo, Vehiculo
+from app.models.vehiculo import DocumentoVehiculo, FotoVehiculo, Vehiculo
 from app.schemas.vehiculo import (
+    DocumentoVehiculoOut,
     FotoVehiculoOut,
     PlacaDetectadaOut,
     TimelineEventoOut,
@@ -23,7 +24,7 @@ from app.services.plate_recognition import (
     normalizar_placa,
     reconocer_placa,
 )
-from app.services.storage import subir_archivo
+from app.services.storage import subir_archivo, subir_documento
 
 router = APIRouter(prefix="/api/vehiculos", tags=["vehiculos"], dependencies=[Depends(require_staff)])
 
@@ -239,6 +240,45 @@ async def subir_foto_vehiculo(
     db.commit()
     db.refresh(foto_db)
     return foto_db
+
+
+@router.post("/{vehiculo_id}/documentos", response_model=DocumentoVehiculoOut, status_code=201)
+async def subir_documento_vehiculo(
+    vehiculo_id: int,
+    archivo: UploadFile,
+    nombre: str = Form(...),
+    tipo: TipoDocumento = Form(TipoDocumento.OTRO),
+    org_id: int = Depends(get_current_tenant_id),
+    db: Session = Depends(get_db),
+) -> DocumentoVehiculo:
+    """Matrícula, póliza de seguro, facturas anteriores: PDF o foto."""
+    vehiculo = db.query(Vehiculo).filter(Vehiculo.id == vehiculo_id, Vehiculo.organizacion_id == org_id).first()
+    if not vehiculo:
+        raise HTTPException(status_code=404, detail="Vehículo no encontrado")
+    url = subir_documento(await archivo.read(), carpeta=f"vehiculos/{vehiculo_id}/documentos")
+    doc = DocumentoVehiculo(vehiculo_id=vehiculo_id, nombre=nombre.strip()[:150], tipo=tipo, url=url)
+    db.add(doc)
+    db.commit()
+    db.refresh(doc)
+    return doc
+
+
+@router.delete("/{vehiculo_id}/documentos/{documento_id}", status_code=204)
+def eliminar_documento_vehiculo(
+    vehiculo_id: int,
+    documento_id: int,
+    org_id: int = Depends(get_current_tenant_id),
+    db: Session = Depends(get_db),
+) -> None:
+    doc = (
+        db.query(DocumentoVehiculo).join(Vehiculo)
+        .filter(DocumentoVehiculo.id == documento_id, Vehiculo.id == vehiculo_id, Vehiculo.organizacion_id == org_id)
+        .first()
+    )
+    if not doc:
+        raise HTTPException(status_code=404, detail="Documento no encontrado")
+    db.delete(doc)
+    db.commit()
 
 
 @router.post("/escanear-placa", response_model=PlacaDetectadaOut)

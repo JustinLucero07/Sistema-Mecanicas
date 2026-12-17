@@ -66,6 +66,28 @@ class CajaDiariaOut(BaseModel):
     observaciones: str | None = None
 
 
+class _ClienteCuenta(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: int
+    nombre: str
+    apellidos: str | None = None
+    telefono: str | None = None
+    whatsapp: str | None = None
+
+
+class _ProveedorCuenta(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: int
+    nombre: str
+    telefono: str | None = None
+
+
+class _OrdenCuenta(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: int
+    numero_orden: str | None = None
+
+
 class CuentaPorCobrarCreate(BaseModel):
     cliente_id: int
     orden_id: int | None = None
@@ -87,6 +109,8 @@ class CuentaPorCobrarOut(BaseModel):
     saldo: float
     fecha_vencimiento: date | None = None
     estado: EstadoCuenta
+    cliente: _ClienteCuenta | None = None
+    orden: _OrdenCuenta | None = None
 
 
 class CuentaPorPagarCreate(BaseModel):
@@ -110,3 +134,4 @@ class CuentaPorPagarOut(BaseModel):
     saldo: float
     fecha_vencimiento: date | None = None
     estado: EstadoCuenta
+    proveedor: _ProveedorCuenta | None = None

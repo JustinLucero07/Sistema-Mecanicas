@@ -12,3 +12,4 @@ boto3==1.43.108
 Pillow==12.3.0
 python-dotenv==1.2.4
 python-dateutil==2.9.0.post0
+anthropic==2.21.0

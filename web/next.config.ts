@@ -1,6 +1,6 @@
 import type { NextConfig } from "next";
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8001";
+const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8010";
 // Origen desde el que se sirven las fotos (MinIO/S3 con enlaces firmados).
 const ARCHIVOS_URL = process.env.NEXT_PUBLIC_ARCHIVOS_URL ?? "http://localhost:9000";
 const esDesarrollo = process.env.NODE_ENV !== "production";

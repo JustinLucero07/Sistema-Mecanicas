@@ -9,19 +9,28 @@ class Cliente {
   final String? whatsapp;
   final String? email;
 
-  Cliente({required this.id, required this.nombre, this.apellidos, this.cedulaRuc, this.telefono, this.whatsapp, this.email});
+  Cliente({
+    required this.id,
+    required this.nombre,
+    this.apellidos,
+    this.cedulaRuc,
+    this.telefono,
+    this.whatsapp,
+    this.email,
+  });
 
   factory Cliente.fromJson(Map<String, dynamic> json) => Cliente(
-        id: json['id'],
-        nombre: json['nombre'],
-        apellidos: json['apellidos'],
-        cedulaRuc: json['cedula_ruc'],
-        telefono: json['telefono'],
-        whatsapp: json['whatsapp'],
-        email: json['email'],
-      );
+    id: json['id'],
+    nombre: json['nombre'],
+    apellidos: json['apellidos'],
+    cedulaRuc: json['cedula_ruc'],
+    telefono: json['telefono'],
+    whatsapp: json['whatsapp'],
+    email: json['email'],
+  );
 
-  String get nombreCompleto => [nombre, apellidos].where((e) => e != null && e.isNotEmpty).join(' ');
+  String get nombreCompleto =>
+      [nombre, apellidos].where((e) => e != null && e.isNotEmpty).join(' ');
 }
 
 class Vehiculo {
@@ -52,21 +61,25 @@ class Vehiculo {
   });
 
   factory Vehiculo.fromJson(Map<String, dynamic> json) => Vehiculo(
-        id: json['id'],
-        clienteId: json['cliente_id'],
-        placa: json['placa'],
-        marca: json['marca'],
-        modelo: json['modelo'],
-        anio: json['anio'],
-        color: json['color'],
-        kilometrajeActual: json['kilometraje_actual'],
-        proximoMantenimientoKm: json['proximo_mantenimiento_km'],
-        estado: json['estado'],
-        cliente: json['cliente'] != null ? Cliente.fromJson(json['cliente']) : null,
-      );
+    id: json['id'],
+    clienteId: json['cliente_id'],
+    placa: json['placa'],
+    marca: json['marca'],
+    modelo: json['modelo'],
+    anio: json['anio'],
+    color: json['color'],
+    kilometrajeActual: json['kilometraje_actual'],
+    proximoMantenimientoKm: json['proximo_mantenimiento_km'],
+    estado: json['estado'],
+    cliente: json['cliente'] != null ? Cliente.fromJson(json['cliente']) : null,
+  );
 
   String get nombre {
-    final t = [marca, modelo, anio?.toString()].where((e) => e != null && e.isNotEmpty).join(' ');
+    final t = [
+      marca,
+      modelo,
+      anio?.toString(),
+    ].where((e) => e != null && e.isNotEmpty).join(' ');
     return t.isEmpty ? 'Sin marca ni modelo' : t;
   }
 
@@ -79,8 +92,10 @@ class PlacaDetectada {
 
   PlacaDetectada({required this.placaTexto, required this.confianza});
 
-  factory PlacaDetectada.fromJson(Map<String, dynamic> json) =>
-      PlacaDetectada(placaTexto: json['placa_texto'], confianza: _num(json['confianza']));
+  factory PlacaDetectada.fromJson(Map<String, dynamic> json) => PlacaDetectada(
+    placaTexto: json['placa_texto'],
+    confianza: _num(json['confianza']),
+  );
 }
 
 class DetalleOrden {
@@ -89,16 +104,45 @@ class DetalleOrden {
   final String descripcion;
   final double cantidad;
   final double subtotal;
+  final bool? aprobado;
 
-  DetalleOrden({required this.id, required this.tipo, required this.descripcion, required this.cantidad, required this.subtotal});
+  DetalleOrden({
+    required this.id,
+    required this.tipo,
+    required this.descripcion,
+    required this.cantidad,
+    required this.subtotal,
+    this.aprobado,
+  });
 
   factory DetalleOrden.fromJson(Map<String, dynamic> json) => DetalleOrden(
-        id: json['id'],
-        tipo: json['tipo'],
-        descripcion: json['descripcion'],
-        cantidad: _num(json['cantidad']),
-        subtotal: _num(json['subtotal']),
-      );
+    id: json['id'],
+    tipo: json['tipo'],
+    descripcion: json['descripcion'],
+    cantidad: _num(json['cantidad']),
+    subtotal: _num(json['subtotal']),
+    aprobado: json['aprobado'],
+  );
+}
+
+class RegistroTiempo {
+  final int mecanicoId;
+  final DateTime inicio;
+  final DateTime? fin;
+  RegistroTiempo(this.mecanicoId, this.inicio, this.fin);
+
+  factory RegistroTiempo.fromJson(Map<String, dynamic> json) => RegistroTiempo(
+    json['mecanico_id'],
+    DateTime.parse(json['inicio']),
+    json['fin'] != null ? DateTime.parse(json['fin']) : null,
+  );
+}
+
+class PuntoInspeccion {
+  final String sistema;
+  final String estado;
+  final String? observacion;
+  PuntoInspeccion(this.sistema, this.estado, this.observacion);
 }
 
 class FotoOrden {
@@ -108,7 +152,8 @@ class FotoOrden {
 
   FotoOrden({required this.id, required this.tipo, required this.url});
 
-  factory FotoOrden.fromJson(Map<String, dynamic> json) => FotoOrden(id: json['id'], tipo: json['tipo'], url: json['url']);
+  factory FotoOrden.fromJson(Map<String, dynamic> json) =>
+      FotoOrden(id: json['id'], tipo: json['tipo'], url: json['url']);
 }
 
 class Checklist {
@@ -117,8 +162,10 @@ class Checklist {
 
   Checklist({required this.nivelCombustible, this.observaciones});
 
-  factory Checklist.fromJson(Map<String, dynamic> json) =>
-      Checklist(nivelCombustible: json['nivel_combustible'] ?? 50, observaciones: json['observaciones_recepcion']);
+  factory Checklist.fromJson(Map<String, dynamic> json) => Checklist(
+    nivelCombustible: json['nivel_combustible'] ?? 50,
+    observaciones: json['observaciones_recepcion'],
+  );
 }
 
 class OrdenTrabajo {
@@ -139,6 +186,14 @@ class OrdenTrabajo {
   final Checklist? checklist;
   final Vehiculo? vehiculo;
   final Cliente? cliente;
+  final double montoPagado;
+  final String? cotizacionEstado;
+  final int? calificacion;
+  final String? comentarioCliente;
+  final String? firmaClienteUrl;
+  final String? firmaEntregaUrl;
+  final List<RegistroTiempo> registrosTiempo;
+  final List<PuntoInspeccion> inspeccion;
 
   OrdenTrabajo({
     required this.id,
@@ -158,31 +213,78 @@ class OrdenTrabajo {
     this.checklist,
     this.vehiculo,
     this.cliente,
+    this.montoPagado = 0,
+    this.cotizacionEstado,
+    this.calificacion,
+    this.comentarioCliente,
+    this.firmaClienteUrl,
+    this.firmaEntregaUrl,
+    this.registrosTiempo = const [],
+    this.inspeccion = const [],
   });
 
   factory OrdenTrabajo.fromJson(Map<String, dynamic> json) => OrdenTrabajo(
-        id: json['id'],
-        vehiculoId: json['vehiculo_id'],
-        mecanicoId: json['mecanico_id'],
-        mecanicoNombre: json['mecanico']?['nombre'],
-        numeroOrden: json['numero_orden'],
-        fechaIngreso: json['fecha_ingreso'] ?? '',
-        kilometrajeIngreso: json['kilometraje_ingreso'],
-        motivoIngreso: json['motivo_ingreso'],
-        diagnostico: json['diagnostico'],
-        trabajosRealizados: json['trabajos_realizados'],
-        estado: json['estado'] ?? '',
-        total: _num(json['total']),
-        detalles: (json['detalles'] as List? ?? []).map((d) => DetalleOrden.fromJson(d)).toList(),
-        fotos: (json['fotos'] as List? ?? []).map((f) => FotoOrden.fromJson(f)).toList(),
-        checklist: json['checklist_recepcion'] != null ? Checklist.fromJson(json['checklist_recepcion']) : null,
-        vehiculo: json['vehiculo'] != null ? Vehiculo.fromJson(json['vehiculo']) : null,
-        cliente: json['cliente'] != null ? Cliente.fromJson(json['cliente']) : null,
-      );
+    id: json['id'],
+    vehiculoId: json['vehiculo_id'],
+    mecanicoId: json['mecanico_id'],
+    mecanicoNombre: json['mecanico']?['nombre'],
+    numeroOrden: json['numero_orden'],
+    fechaIngreso: json['fecha_ingreso'] ?? '',
+    kilometrajeIngreso: json['kilometraje_ingreso'],
+    motivoIngreso: json['motivo_ingreso'],
+    diagnostico: json['diagnostico'],
+    trabajosRealizados: json['trabajos_realizados'],
+    estado: json['estado'] ?? '',
+    total: _num(json['total']),
+    detalles: (json['detalles'] as List? ?? [])
+        .map((d) => DetalleOrden.fromJson(d))
+        .toList(),
+    fotos: (json['fotos'] as List? ?? [])
+        .map((f) => FotoOrden.fromJson(f))
+        .toList(),
+    checklist: json['checklist_recepcion'] != null
+        ? Checklist.fromJson(json['checklist_recepcion'])
+        : null,
+    vehiculo: json['vehiculo'] != null
+        ? Vehiculo.fromJson(json['vehiculo'])
+        : null,
+    cliente: json['cliente'] != null ? Cliente.fromJson(json['cliente']) : null,
+    montoPagado: _num(json['monto_pagado']),
+    cotizacionEstado: json['cotizacion_estado'],
+    calificacion: json['calificacion'],
+    comentarioCliente: json['comentario_cliente'],
+    firmaClienteUrl: json['firma_cliente_url'],
+    firmaEntregaUrl: json['firma_entrega_url'],
+    registrosTiempo: (json['registros_tiempo'] as List? ?? [])
+        .map((r) => RegistroTiempo.fromJson(r))
+        .toList(),
+    inspeccion: () {
+      final lista = json['inspecciones'] as List? ?? [];
+      if (lista.isEmpty) return <PuntoInspeccion>[];
+      return (lista.last['detalles'] as List? ?? [])
+          .map(
+            (d) => PuntoInspeccion(d['sistema'], d['estado'], d['observacion']),
+          )
+          .toList();
+    }(),
+  );
+
+  bool get cronometroActivo => registrosTiempo.any((r) => r.fin == null);
+
+  Duration get tiempoTrabajado {
+    final ahora = DateTime.now();
+    return registrosTiempo.fold(
+      Duration.zero,
+      (t, r) => t + (r.fin ?? ahora).difference(r.inicio),
+    );
+  }
+
+  double get saldo => (total - montoPagado).clamp(0, double.infinity);
 
   String get numero => numeroOrden ?? 'OT-$id';
   bool get cerrada => estado == 'entregado' || estado == 'cancelado';
-  String get nombreCliente => (cliente ?? vehiculo?.cliente)?.nombreCompleto ?? 'Sin cliente';
+  String get nombreCliente =>
+      (cliente ?? vehiculo?.cliente)?.nombreCompleto ?? 'Sin cliente';
 }
 
 class TimelineEvento {
@@ -213,16 +315,18 @@ class TimelineEvento {
   });
 
   factory TimelineEvento.fromJson(Map<String, dynamic> json) => TimelineEvento(
-        ordenId: json['orden_id'] ?? 0,
-        numeroOrden: json['numero_orden'],
-        fecha: json['fecha'] ?? '',
-        kilometraje: json['kilometraje'],
-        motivo: json['motivo'],
-        diagnostico: json['diagnostico'],
-        trabajosRealizados: json['trabajos_realizados'],
-        repuestos: (json['repuestos_utilizados'] as List? ?? []).map((e) => e.toString()).toList(),
-        mecanicoNombre: json['mecanico_nombre'],
-        costoTotal: _num(json['costo_total']),
-        estado: json['estado'] ?? '',
-      );
+    ordenId: json['orden_id'] ?? 0,
+    numeroOrden: json['numero_orden'],
+    fecha: json['fecha'] ?? '',
+    kilometraje: json['kilometraje'],
+    motivo: json['motivo'],
+    diagnostico: json['diagnostico'],
+    trabajosRealizados: json['trabajos_realizados'],
+    repuestos: (json['repuestos_utilizados'] as List? ?? [])
+        .map((e) => e.toString())
+        .toList(),
+    mecanicoNombre: json['mecanico_nombre'],
+    costoTotal: _num(json['costo_total']),
+    estado: json['estado'] ?? '',
+  );
 }

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart' show CupertinoPageTransitionsBuilder;
 
 /// Tokens de color compartidos con la web. Las pantallas leen de aquí
 /// (`context.c`), nunca usan colores fijos, así ambos temas funcionan.
@@ -81,7 +82,8 @@ class AppColors extends ThemeExtension<AppColors> {
   AppColors copyWith() => this;
 
   @override
-  AppColors lerp(ThemeExtension<AppColors>? other, double t) => t < 0.5 || other is! AppColors ? this : other;
+  AppColors lerp(ThemeExtension<AppColors>? other, double t) =>
+      t < 0.5 || other is! AppColors ? this : other;
 }
 
 extension AppColorsContext on BuildContext {
@@ -92,78 +94,115 @@ const kDisplayFont = 'BarlowCondensed';
 
 /// Título grande en la tipografía condensada (la misma de las placas).
 TextStyle displayStyle(BuildContext context, {double size = 28}) => TextStyle(
-      fontFamily: kDisplayFont,
-      fontSize: size,
-      fontWeight: FontWeight.w600,
-      height: 1.05,
-      letterSpacing: -0.2,
-      color: context.c.ink,
-    );
+  fontFamily: kDisplayFont,
+  fontSize: size,
+  fontWeight: FontWeight.w600,
+  height: 1.05,
+  letterSpacing: -0.2,
+  color: context.c.ink,
+);
 
 ThemeData buildTheme(Brightness brightness) {
   final c = brightness == Brightness.dark ? AppColors.dark : AppColors.light;
-  final base = ThemeData(brightness: brightness, useMaterial3: true, fontFamily: 'Barlow');
+  final base = ThemeData(
+    brightness: brightness,
+    useMaterial3: true,
+    fontFamily: 'Barlow',
+  );
 
-  OutlineInputBorder borde(Color color, [double width = 1]) => OutlineInputBorder(
-        borderRadius: BorderRadius.circular(10),
+  OutlineInputBorder borde(Color color, [double width = 1]) =>
+      OutlineInputBorder(
+        borderRadius: BorderRadius.circular(16),
         borderSide: BorderSide(color: color, width: width),
       );
 
   return base.copyWith(
     extensions: [c],
-    scaffoldBackgroundColor: c.canvas,
-    colorScheme: ColorScheme.fromSeed(seedColor: c.brand, brightness: brightness).copyWith(
-      primary: c.brand,
-      onPrimary: c.brandInk,
-      surface: c.surface,
-      onSurface: c.ink,
-      error: c.bad,
-      outline: c.lineStrong,
-      surfaceTint: Colors.transparent,
+    // Fondo transparente: debajo está FondoVivo, que el vidrio deja ver.
+    scaffoldBackgroundColor: Colors.transparent,
+    pageTransitionsTheme: const PageTransitionsTheme(
+      builders: {
+        TargetPlatform.android: CupertinoPageTransitionsBuilder(),
+        TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
+        TargetPlatform.linux: CupertinoPageTransitionsBuilder(),
+        TargetPlatform.macOS: CupertinoPageTransitionsBuilder(),
+        TargetPlatform.windows: CupertinoPageTransitionsBuilder(),
+      },
     ),
+    colorScheme:
+        ColorScheme.fromSeed(
+          seedColor: c.brand,
+          brightness: brightness,
+        ).copyWith(
+          primary: c.brand,
+          onPrimary: c.brandInk,
+          surface: c.surface,
+          onSurface: c.ink,
+          error: c.bad,
+          outline: c.lineStrong,
+          surfaceTint: Colors.transparent,
+        ),
     textTheme: base.textTheme.apply(bodyColor: c.ink, displayColor: c.ink),
     dividerTheme: DividerThemeData(color: c.line, thickness: 1, space: 1),
     appBarTheme: AppBarTheme(
-      backgroundColor: c.canvas,
+      backgroundColor: Colors.transparent,
       foregroundColor: c.ink,
       elevation: 0,
       scrolledUnderElevation: 0,
       centerTitle: false,
-      titleTextStyle: TextStyle(fontFamily: kDisplayFont, fontSize: 24, fontWeight: FontWeight.w600, color: c.ink),
+      titleTextStyle: TextStyle(
+        fontFamily: kDisplayFont,
+        fontSize: 24,
+        fontWeight: FontWeight.w600,
+        color: c.ink,
+      ),
     ),
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
         backgroundColor: c.brand,
         foregroundColor: c.brandInk,
-        minimumSize: const Size(64, 52),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-        textStyle: const TextStyle(fontFamily: 'Barlow', fontWeight: FontWeight.w600, fontSize: 16),
+        minimumSize: const Size(64, 54),
+        shape: const StadiumBorder(),
+        elevation: 0,
+        textStyle: const TextStyle(
+          fontFamily: 'Barlow',
+          fontWeight: FontWeight.w700,
+          fontSize: 16.5,
+        ),
       ),
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(
       style: OutlinedButton.styleFrom(
         foregroundColor: c.ink,
-        backgroundColor: c.surface,
+        backgroundColor: c.surface.withValues(alpha: 0.6),
         minimumSize: const Size(64, 52),
-        side: BorderSide(color: c.lineStrong),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-        textStyle: const TextStyle(fontFamily: 'Barlow', fontWeight: FontWeight.w600, fontSize: 16),
+        side: BorderSide(color: c.lineStrong.withValues(alpha: 0.7)),
+        shape: const StadiumBorder(),
+        textStyle: const TextStyle(
+          fontFamily: 'Barlow',
+          fontWeight: FontWeight.w600,
+          fontSize: 16,
+        ),
       ),
     ),
     textButtonTheme: TextButtonThemeData(
       style: TextButton.styleFrom(
         foregroundColor: c.brandText,
-        textStyle: const TextStyle(fontFamily: 'Barlow', fontWeight: FontWeight.w600, fontSize: 15),
+        textStyle: const TextStyle(
+          fontFamily: 'Barlow',
+          fontWeight: FontWeight.w600,
+          fontSize: 15,
+        ),
       ),
     ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
-      fillColor: c.surface,
+      fillColor: c.surface.withValues(alpha: 0.7),
       contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 15),
       hintStyle: TextStyle(color: c.ink3),
       labelStyle: TextStyle(color: c.ink2),
-      border: borde(c.lineStrong),
-      enabledBorder: borde(c.lineStrong),
+      border: borde(c.lineStrong.withValues(alpha: 0.6)),
+      enabledBorder: borde(c.lineStrong.withValues(alpha: 0.6)),
       focusedBorder: borde(c.brand, 2),
       errorBorder: borde(c.bad),
     ),
@@ -172,7 +211,9 @@ ThemeData buildTheme(Brightness brightness) {
       indicatorColor: c.brandSoft,
       height: 68,
       iconTheme: WidgetStateProperty.resolveWith(
-        (s) => IconThemeData(color: s.contains(WidgetState.selected) ? c.brandText : c.ink3),
+        (s) => IconThemeData(
+          color: s.contains(WidgetState.selected) ? c.brandText : c.ink3,
+        ),
       ),
       labelTextStyle: WidgetStateProperty.resolveWith(
         (s) => TextStyle(
@@ -185,13 +226,36 @@ ThemeData buildTheme(Brightness brightness) {
     ),
     bottomSheetTheme: BottomSheetThemeData(
       backgroundColor: c.surface,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(18))),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      ),
     ),
     snackBarTheme: SnackBarThemeData(
       behavior: SnackBarBehavior.floating,
       backgroundColor: c.ink,
-      contentTextStyle: TextStyle(fontFamily: 'Barlow', color: c.canvas, fontSize: 15),
+      contentTextStyle: TextStyle(
+        fontFamily: 'Barlow',
+        color: c.canvas,
+        fontSize: 15,
+      ),
     ),
     progressIndicatorTheme: ProgressIndicatorThemeData(color: c.brand),
+    segmentedButtonTheme: SegmentedButtonThemeData(
+      style: SegmentedButton.styleFrom(
+        backgroundColor: c.surface.withValues(alpha: 0.5),
+        selectedBackgroundColor: c.brand,
+        selectedForegroundColor: c.brandInk,
+        side: BorderSide(color: c.lineStrong.withValues(alpha: 0.5)),
+        textStyle: const TextStyle(
+          fontFamily: 'Barlow',
+          fontWeight: FontWeight.w600,
+          fontSize: 14.5,
+        ),
+      ),
+    ),
+    dialogTheme: DialogThemeData(
+      backgroundColor: c.surface,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(26)),
+    ),
   );
 }

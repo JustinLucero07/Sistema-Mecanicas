@@ -7,9 +7,10 @@ import { api, ApiError } from "@/lib/api";
 import { estadoOrden, etiqueta, formatoFecha, formatoKm, formatoMoneda, nombreCliente, nombreVehiculo } from "@/lib/format";
 import type { TimelineEvento, Vehiculo } from "@/lib/types";
 import RecepcionForm from "@/components/RecepcionForm";
+import { Documentos, Mantenimiento } from "@/components/vehiculo/DocumentosYMantenimiento";
 import { Alert, Badge, Button, Card, EmptyState, Modal, Plate, Select, Skeleton, Tabs } from "@/components/ui";
 
-type Tab = "historial" | "fotos" | "datos";
+type Tab = "historial" | "fotos" | "documentos" | "datos";
 
 const TIPOS_FOTO = ["frente", "parte_trasera", "lateral_izquierdo", "lateral_derecho", "interior", "motor", "placa", "danio"];
 
@@ -141,7 +142,8 @@ export default function VehiculoDetalle({ vehiculoId }: { vehiculoId: number }) 
         items={[
           { value: "historial", label: "Historial", count: timeline?.length },
           { value: "fotos", label: "Fotos", count: fotos.length },
-          { value: "datos", label: "Datos del vehículo" },
+          { value: "documentos", label: "Documentos", count: vehiculo.documentos?.length },
+          { value: "datos", label: "Datos y mantenimiento" },
         ]}
       />
 
@@ -254,6 +256,10 @@ export default function VehiculoDetalle({ vehiculoId }: { vehiculoId: number }) 
           )}
         </Card>
       )}
+
+      {tab === "documentos" && <Documentos vehiculo={vehiculo} onCambio={cargar} />}
+
+      {tab === "datos" && <Mantenimiento vehiculo={vehiculo} ultimaOrdenId={ultima?.orden_id} onCambio={cargar} />}
 
       {tab === "datos" && (
         <Card className="p-5 md:p-6">

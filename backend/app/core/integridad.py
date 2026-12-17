@@ -40,6 +40,11 @@ TABLAS_AUDITADAS = {
     "repuestos",
     "movimientos_inventario",
     "proveedores",
+    "citas",
+    "bahias",
+    "comisiones",
+    "registros_tiempo",
+    "documentos_vehiculo",
 }
 CAMPOS_SECRETOS = {"password_hash"}
 CAMPOS_IGNORADOS = {"creado_en", "actualizado_en"}

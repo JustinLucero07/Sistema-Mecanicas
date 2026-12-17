@@ -76,6 +76,15 @@ export default function PrivacidadPage() {
       <ul>
         <li>Alojamiento del servidor y de la base de datos: {e.proveedorHosting}.</li>
         <li>Envío de correos del sistema, cuando se active: se informará aquí antes de usarlo.</li>
+        <li>
+          Asistente de diagnóstico con IA, solo si el taller lo usa: Anthropic (Estados Unidos). Recibe los síntomas que
+          escribe el mecánico y los datos técnicos del vehículo (marca, modelo, año, kilometraje e historial de trabajos).
+          No recibe nombres, cédulas, teléfonos ni placas de los clientes.
+        </li>
+        <li>
+          Mensajes por WhatsApp: el taller los envía desde su propia cuenta de WhatsApp; el sistema solo prepara el texto.
+          Los enlaces de seguimiento que recibe el cliente muestran únicamente su nombre de pila, su vehículo y su orden.
+        </li>
       </ul>
       <p>
         Si un proveedor está fuera del Ecuador, la transferencia se hace con las garantías que exige la LOPDP. También

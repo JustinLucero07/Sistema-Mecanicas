@@ -1,5 +1,8 @@
+from datetime import datetime, timedelta, timezone
+
 from fastapi import APIRouter, Depends, HTTPException
-from sqlalchemy import or_
+from pydantic import BaseModel
+from sqlalchemy import func, or_
 from sqlalchemy.orm import Session
 
 from app.core.deps import get_current_tenant_id, get_current_user, require_inventario, require_staff
@@ -155,3 +158,69 @@ def registrar_movimiento(
     db.add(movimiento)
     db.commit()
     return {"ok": True, "stock_actual": repuesto.stock_actual}
+
+
+@router.patch("/proveedores/{proveedor_id}", response_model=ProveedorOut, dependencies=[Depends(require_inventario)])
+def actualizar_proveedor(
+    proveedor_id: int,
+    payload: ProveedorCreate,
+    org_id: int = Depends(get_current_tenant_id),
+    db: Session = Depends(get_db),
+) -> Proveedor:
+    proveedor = db.query(Proveedor).filter(Proveedor.id == proveedor_id, Proveedor.organizacion_id == org_id).first()
+    if not proveedor:
+        raise HTTPException(status_code=404, detail="Proveedor no encontrado")
+    for campo, valor in payload.model_dump().items():
+        setattr(proveedor, campo, valor)
+    db.commit()
+    db.refresh(proveedor)
+    return proveedor
+
+
+class PrediccionStock(BaseModel):
+    repuesto_id: int
+    nombre: str
+    stock_actual: int
+    stock_minimo: int
+    consumo_diario: float
+    dias_restantes: float | None = None
+    sugerido_comprar: int
+    proveedor_id: int | None = None
+    proveedor_nombre: str | None = None
+    costo_estimado: float
+
+
+@router.get("/prediccion", response_model=list[PrediccionStock])
+def prediccion_stock(
+    dias_cobertura: int = 30,
+    org_id: int = Depends(get_current_tenant_id),
+    db: Session = Depends(get_db),
+) -> list[PrediccionStock]:
+    """Cuántos días dura cada repuesto al ritmo de uso de los últimos 90 días y cuánto comprar."""
+    desde = datetime.now(timezone.utc) - timedelta(days=90)
+    consumos = dict(
+        db.query(MovimientoInventario.repuesto_id, func.sum(MovimientoInventario.cantidad))
+        .filter(
+            MovimientoInventario.organizacion_id == org_id,
+            MovimientoInventario.motivo == MotivoMovimientoInventario.USO_EN_ORDEN,
+            MovimientoInventario.fecha >= desde,
+        )
+        .group_by(MovimientoInventario.repuesto_id)
+        .all()
+    )
+    salida = []
+    for r in db.query(Repuesto).filter(Repuesto.organizacion_id == org_id).all():
+        diario = float(consumos.get(r.id, 0) or 0) / 90
+        dias = (r.stock_actual / diario) if diario > 0 else None
+        objetivo = max(r.stock_minimo, int(diario * dias_cobertura + 0.999))
+        sugerido = max(0, objetivo - r.stock_actual)
+        if diario == 0 and r.stock_actual > r.stock_minimo:
+            continue
+        salida.append(PrediccionStock(
+            repuesto_id=r.id, nombre=r.nombre, stock_actual=r.stock_actual, stock_minimo=r.stock_minimo,
+            consumo_diario=round(diario, 3), dias_restantes=round(dias, 1) if dias is not None else None,
+            sugerido_comprar=sugerido, proveedor_id=r.proveedor_id,
+            proveedor_nombre=r.proveedor.nombre if r.proveedor else None,
+            costo_estimado=round(sugerido * float(r.costo_compra or 0), 2),
+        ))
+    return sorted(salida, key=lambda p: (p.dias_restantes is None, p.dias_restantes or 0))

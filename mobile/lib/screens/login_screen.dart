@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../services/api_client.dart';
 import '../services/auth_service.dart';
+import '../glass.dart';
 import '../theme.dart';
 import '../widgets.dart';
 
@@ -35,9 +36,14 @@ class _LoginScreenState extends State<LoginScreen> {
       _error = null;
     });
     try {
-      await context.read<AuthService>().login(_emailCtrl.text.trim(), _passCtrl.text);
+      await context.read<AuthService>().login(
+        _emailCtrl.text.trim(),
+        _passCtrl.text,
+      );
     } catch (e) {
-      if (mounted) setState(() => _error = mensajeError(e, 'No se pudo iniciar sesión.'));
+      if (mounted) {
+        setState(() => _error = mensajeError(e, 'No se pudo iniciar sesión.'));
+      }
     } finally {
       if (mounted) setState(() => _cargando = false);
     }
@@ -56,34 +62,58 @@ class _LoginScreenState extends State<LoginScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Transform.rotate(angle: -0.035, child: const PlateBadge('ABC-1234', scale: 1.5)),
+                  Transform.rotate(
+                    angle: -0.035,
+                    child: const PlateBadge('ABC-1234', scale: 1.5),
+                  ),
                   const SizedBox(height: 28),
-                  Text('Entrar al taller', style: displayStyle(context, size: 40)),
+                  Text(
+                    'Entrar al taller',
+                    style: displayStyle(context, size: 40),
+                  ),
                   const SizedBox(height: 6),
-                  Text('Usa el correo y la contraseña que te dio el administrador.', style: TextStyle(color: c.ink2, fontSize: 16)),
-                  const SizedBox(height: 28),
-                  TextField(
-                    controller: _emailCtrl,
-                    keyboardType: TextInputType.emailAddress,
-                    autofillHints: const [AutofillHints.email],
-                    textInputAction: TextInputAction.next,
-                    decoration: const InputDecoration(labelText: 'Correo'),
+                  Text(
+                    'Usa el correo y la contraseña que te dio el administrador.',
+                    style: TextStyle(color: c.ink2, fontSize: 16),
                   ),
-                  const SizedBox(height: 14),
-                  TextField(
-                    controller: _passCtrl,
-                    obscureText: true,
-                    autofillHints: const [AutofillHints.password],
-                    onSubmitted: (_) => _entrar(),
-                    decoration: const InputDecoration(labelText: 'Contraseña'),
-                  ),
-                  if (_error != null) ...[const SizedBox(height: 14), Aviso(_error!)],
-                  const SizedBox(height: 20),
-                  SizedBox(
-                    width: double.infinity,
-                    child: FilledButton(
-                      onPressed: _cargando ? null : _entrar,
-                      child: Text(_cargando ? 'Entrando…' : 'Entrar'),
+                  const SizedBox(height: 24),
+                  Vidrio(
+                    padding: const EdgeInsets.all(18),
+                    radio: BorderRadius.circular(28),
+                    child: Column(
+                      children: [
+                        TextField(
+                          controller: _emailCtrl,
+                          keyboardType: TextInputType.emailAddress,
+                          autofillHints: const [AutofillHints.email],
+                          textInputAction: TextInputAction.next,
+                          decoration: const InputDecoration(
+                            labelText: 'Correo',
+                          ),
+                        ),
+                        const SizedBox(height: 14),
+                        TextField(
+                          controller: _passCtrl,
+                          obscureText: true,
+                          autofillHints: const [AutofillHints.password],
+                          onSubmitted: (_) => _entrar(),
+                          decoration: const InputDecoration(
+                            labelText: 'Contraseña',
+                          ),
+                        ),
+                        if (_error != null) ...[
+                          const SizedBox(height: 14),
+                          Aviso(_error!),
+                        ],
+                        const SizedBox(height: 20),
+                        SizedBox(
+                          width: double.infinity,
+                          child: FilledButton(
+                            onPressed: _cargando ? null : _entrar,
+                            child: Text(_cargando ? 'Entrando…' : 'Entrar'),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 ],

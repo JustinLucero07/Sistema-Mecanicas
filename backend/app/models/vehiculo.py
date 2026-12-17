@@ -1,4 +1,6 @@
-from sqlalchemy import Enum, ForeignKey, Integer, String, Text
+from datetime import date
+
+from sqlalchemy import Date, Enum, ForeignKey, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database import Base
@@ -25,6 +27,8 @@ class Vehiculo(Base, TenantMixin, TimestampMixin):
     kilometraje_actual: Mapped[int | None] = mapped_column(Integer)
     kilometraje_anterior: Mapped[int | None] = mapped_column(Integer)
     proximo_mantenimiento_km: Mapped[int | None] = mapped_column(Integer)
+    proximo_mantenimiento_fecha: Mapped[date | None] = mapped_column(Date)
+    recordatorio_enviado_en: Mapped[date | None] = mapped_column(Date)
     estado: Mapped[str] = mapped_column(String(30), default="activo")  # activo, en_taller, inactivo
     foto_placa_url: Mapped[str | None] = mapped_column(String(500))
     notas: Mapped[str | None] = mapped_column(Text)

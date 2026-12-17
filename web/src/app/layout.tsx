@@ -4,6 +4,7 @@ import "./globals.css";
 import { AuthProvider } from "@/lib/auth-context";
 import { ThemeProvider } from "@/lib/theme-context";
 import ServiceWorkerRegistrar from "@/components/ServiceWorkerRegistrar";
+import { ToastProvider } from "@/lib/toast";
 
 // Barlow nace de las placas y la señalética vial: encaja con el producto.
 const barlow = Barlow({
@@ -47,7 +48,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       </head>
       <body className="min-h-full">
         <ThemeProvider>
-          <AuthProvider>{children}</AuthProvider>
+          <AuthProvider>
+            <ToastProvider>{children}</ToastProvider>
+          </AuthProvider>
         </ThemeProvider>
         <ServiceWorkerRegistrar />
       </body>

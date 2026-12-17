@@ -1,14 +1,32 @@
 import 'package:intl/intl.dart';
 
 // Símbolo delante, igual que en la web: \$60,00.
-final _moneda = NumberFormat.currency(locale: 'es_EC', symbol: '\$', customPattern: '\u00a4#,##0.00');
+final _moneda = NumberFormat.currency(
+  locale: 'es_EC',
+  symbol: '\$',
+  customPattern: '\u00a4#,##0.00',
+);
 final _entero = NumberFormat.decimalPattern('es_EC');
 
 String formatoMoneda(num valor) => _moneda.format(valor);
 
-String formatoKm(int? km) => km == null ? 'Sin registro' : '${_entero.format(km)} km';
+String formatoKm(int? km) =>
+    km == null ? 'Sin registro' : '${_entero.format(km)} km';
 
-const _meses = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+const _meses = [
+  'ene',
+  'feb',
+  'mar',
+  'abr',
+  'may',
+  'jun',
+  'jul',
+  'ago',
+  'sep',
+  'oct',
+  'nov',
+  'dic',
+];
 
 String formatoFecha(String iso) {
   final d = DateTime.tryParse(iso)?.toLocal();
@@ -58,9 +76,14 @@ const _estados = <String, (String, Tono)>{
   'completado': ('Listo para entregar', Tono.ok),
 };
 
-const _equivale = {'pendiente': 'recepcion', 'en_proceso': 'en_reparacion', 'completado': 'listo_para_entregar'};
+const _equivale = {
+  'pendiente': 'recepcion',
+  'en_proceso': 'en_reparacion',
+  'completado': 'listo_para_entregar',
+};
 
-(String, Tono) estadoOrden(String estado) => _estados[estado] ?? (etiqueta(estado), Tono.neutral);
+(String, Tono) estadoOrden(String estado) =>
+    _estados[estado] ?? (etiqueta(estado), Tono.neutral);
 
 /// Siguiente estado del flujo, o null si la orden ya está cerrada.
 String? siguienteEstado(String estado) {
@@ -68,4 +91,18 @@ String? siguienteEstado(String estado) {
   return i >= 0 && i < flujoOrden.length - 1 ? flujoOrden[i + 1] : null;
 }
 
-const combustibleLabels = {0: 'Reserva', 25: '1/4', 50: '1/2', 75: '3/4', 100: 'Lleno'};
+const combustibleLabels = {
+  0: 'Reserva',
+  25: '1/4',
+  50: '1/2',
+  75: '3/4',
+  100: 'Lleno',
+};
+
+String formatoDuracion(Duration d) {
+  final h = d.inHours;
+  final m = d.inMinutes % 60;
+  final s = d.inSeconds % 60;
+  String dos(int n) => n.toString().padLeft(2, '0');
+  return h > 0 ? '$h:${dos(m)}:${dos(s)}' : '$m:${dos(s)}';
+}

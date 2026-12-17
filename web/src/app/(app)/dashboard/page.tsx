@@ -1,24 +1,41 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { CarFront, Plus } from "lucide-react";
 import { api, ApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
-import { etiqueta, formatoMoneda, formatoPct, nombreCategoria, nombreMes } from "@/lib/format";
-import type { DashboardFinanciero, OrdenTrabajo } from "@/lib/types";
+import { estadoOrden, etiqueta, formatoMoneda, formatoPct, nombreCategoria, nombreMes } from "@/lib/format";
+import type { DashboardFinanciero, EstadoOrden, OrdenTrabajo } from "@/lib/types";
+import { useToast } from "@/lib/toast";
+import Atencion from "@/components/Atencion";
+import CountUp from "@/components/CountUp";
 import { puedeVerFinanzas } from "@/components/ProtectedShell";
 import WorkshopBoard from "@/components/WorkshopBoard";
 import { Alert, ButtonLink, Card, CardHeader, EmptyState, PageHeader, Skeleton, cn } from "@/components/ui";
 
 const CERRADAS = ["entregado", "cancelado"];
 
-function Cifra({ label, value, nota, tonoNota }: { label: string; value: string; nota?: string | null; tonoNota?: "ok" | "bad" }) {
+function Cifra({
+  label,
+  value,
+  formato,
+  nota,
+  tonoNota,
+}: {
+  label: string;
+  value: number;
+  formato?: (n: number) => string;
+  nota?: string | null;
+  tonoNota?: "ok" | "bad";
+}) {
   return (
     <div className="px-5 py-4">
       <p className="text-[0.87rem] text-ink-3">{label}</p>
-      <p className="mt-1 font-display text-[2.1rem] leading-none font-semibold text-ink">{value}</p>
+      <p className="mt-1 font-display text-[2.1rem] leading-none font-semibold text-ink">
+        <CountUp valor={value} formato={formato} />
+      </p>
       {nota && (
         <p className={cn("mt-1.5 text-[0.8rem]", tonoNota === "ok" ? "text-ok" : tonoNota === "bad" ? "text-bad" : "text-ink-3")}>{nota}</p>
       )}
@@ -32,19 +49,47 @@ export default function DashboardPage() {
   const [ordenes, setOrdenes] = useState<OrdenTrabajo[] | null>(null);
   const [finanzas, setFinanzas] = useState<DashboardFinanciero | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const toast = useToast();
+
+  const cargarOrdenes = useCallback(
+    () =>
+      api
+        .get<OrdenTrabajo[]>("/api/ordenes")
+        .then(setOrdenes)
+        .catch((err) => setError(err instanceof ApiError ? err.message : "No se pudo cargar el taller. Revisa la conexión con el servidor.")),
+    [],
+  );
 
   useEffect(() => {
-    api
-      .get<OrdenTrabajo[]>("/api/ordenes")
-      .then(setOrdenes)
-      .catch((err) => setError(err instanceof ApiError ? err.message : "No se pudo cargar el taller. Revisa la conexión con el servidor."));
+    cargarOrdenes();
     if (verFinanzas) api.get<DashboardFinanciero>("/api/reportes/dashboard").then(setFinanzas).catch(() => {});
-  }, [verFinanzas]);
+    const t = window.setInterval(cargarOrdenes, 60_000);
+    return () => window.clearInterval(t);
+  }, [verFinanzas, cargarOrdenes]);
+
+  async function mover(orden: OrdenTrabajo, estado: EstadoOrden) {
+    const anterior = orden.estado;
+    // Cambio optimista: la tarjeta se mueve al instante.
+    setOrdenes((os) => os?.map((o) => (o.id === orden.id ? { ...o, estado } : o)) ?? os);
+    try {
+      await api.patch(`/api/ordenes/${orden.id}`, { estado });
+      toast.ok(`${orden.vehiculo?.placa ?? "Orden"} pasó a “${estadoOrden(estado).label}”.`, {
+        label: "Deshacer",
+        onClick: async () => {
+          await api.patch(`/api/ordenes/${orden.id}`, { estado: anterior }).catch(() => {});
+          cargarOrdenes();
+        },
+      });
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : "No se pudo mover la orden.");
+    }
+    cargarOrdenes();
+  }
 
   const activas = ordenes?.filter((o) => !CERRADAS.includes(o.estado)) ?? [];
   const listas = activas.filter((o) => ["listo_para_entregar", "completado"].includes(o.estado)).length;
   const enEspera = activas.filter((o) => ["esperando_aprobacion", "esperando_repuestos"].includes(o.estado)).length;
-  const hoy = new Date().toLocaleDateString("es-EC", { weekday: "long", day: "numeric", month: "long" });
+  const hoy = ordenes ? new Date().toLocaleDateString("es-EC", { weekday: "long", day: "numeric", month: "long" }) : "";
 
   const resumen = finanzas?.resumen_mes_actual;
   const tendencia = finanzas?.tendencia_12_meses.map((p) => ({ ...p, mes: `${nombreMes(p.mes)} ${String(p.anio).slice(2)}` })) ?? [];
@@ -74,30 +119,36 @@ export default function DashboardPage() {
         <Skeleton className="h-24" />
       ) : (
         <Card className="grid grid-cols-2 gap-px overflow-hidden bg-line lg:grid-cols-4 [&>*]:bg-surface">
-          <Cifra label="Vehículos en el taller" value={String(activas.length)} />
-          <Cifra label="Listos para entregar" value={String(listas)} nota={enEspera > 0 ? `${enEspera} en espera de aprobación o repuestos` : null} />
+          <Cifra label="Vehículos en el taller" value={activas.length} />
+          <Cifra label="Listos para entregar" value={listas} nota={enEspera > 0 ? `${enEspera} en espera de aprobación o repuestos` : null} />
           {resumen ? (
             <>
               <Cifra
                 label={`Ingresos de ${new Date(resumen.anio, resumen.mes - 1).toLocaleDateString("es-EC", { month: "long" })}`}
-                value={formatoMoneda(resumen.ingresos_total)}
+                value={resumen.ingresos_total}
+                formato={formatoMoneda}
                 nota={varIngresos ? `${varIngresos} frente al mes anterior` : "Sin datos del mes anterior"}
                 tonoNota={varIngresos ? ((resumen.variacion_ingresos_pct ?? 0) >= 0 ? "ok" : "bad") : undefined}
               />
-              <Cifra label="Por cobrar a clientes" value={formatoMoneda(finanzas?.cuentas_por_cobrar_total)} nota={`Por pagar a proveedores: ${formatoMoneda(finanzas?.cuentas_por_pagar_total)}`} />
+              <Cifra label="Por cobrar a clientes" value={finanzas?.cuentas_por_cobrar_total ?? 0} formato={formatoMoneda} nota={`Por pagar a proveedores: ${formatoMoneda(finanzas?.cuentas_por_pagar_total)}`} />
             </>
           ) : (
             <>
-              <Cifra label="En espera" value={String(enEspera)} nota="Aprobación del cliente o repuestos" />
-              <Cifra label="Órdenes entregadas" value={String(ordenes?.filter((o) => o.estado === "entregado").length ?? 0)} />
+              <Cifra label="En espera" value={enEspera} nota="Aprobación del cliente o repuestos" />
+              <Cifra label="Órdenes entregadas" value={ordenes?.filter((o) => o.estado === "entregado").length ?? 0} />
             </>
           )}
         </Card>
       )}
 
+      <Atencion />
+
       <section className="space-y-3">
-        <div className="flex items-baseline justify-between">
-          <h2 className="font-display text-2xl font-semibold">Vehículos en proceso</h2>
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <div>
+            <h2 className="font-display text-2xl font-semibold">Vehículos en proceso</h2>
+            <p className="text-[0.87rem] text-ink-3">Arrastra una tarjeta a otra columna para cambiar su estado.</p>
+          </div>
           <Link href="/ordenes" className="text-[0.93rem] font-semibold text-brand-text hover:underline">
             Ver todas las órdenes
           </Link>
@@ -111,7 +162,7 @@ export default function DashboardPage() {
             </EmptyState>
           </Card>
         ) : (
-          <WorkshopBoard ordenes={activas} />
+          <WorkshopBoard ordenes={activas} onMover={mover} />
         )}
       </section>
 

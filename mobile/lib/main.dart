@@ -4,6 +4,7 @@ import 'services/auth_service.dart';
 import 'screens/login_screen.dart';
 import 'screens/home_shell.dart';
 import 'screens/terminos_screen.dart';
+import 'glass.dart';
 import 'theme.dart';
 
 void main() {
@@ -26,6 +27,9 @@ class MecanicaOSApp extends StatelessWidget {
       themeMode: ThemeMode.system,
       theme: buildTheme(Brightness.light),
       darkTheme: buildTheme(Brightness.dark),
+      // Todas las pantallas se dibujan sobre el fondo vivo.
+      builder: (context, child) =>
+          FondoVivo(child: child ?? const SizedBox.shrink()),
       home: const _RaizApp(),
     );
   }

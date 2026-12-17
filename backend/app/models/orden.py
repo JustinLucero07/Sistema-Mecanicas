@@ -1,6 +1,6 @@
-from datetime import datetime
+from datetime import datetime, timezone
 
-from sqlalchemy import DateTime, Enum, ForeignKey, Integer, Numeric, String, Text
+from sqlalchemy import Boolean, DateTime, Enum, ForeignKey, Integer, Numeric, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database import Base
@@ -53,6 +53,18 @@ class OrdenTrabajo(Base, TenantMixin, TimestampMixin):
     # Firmas de conformidad
     firma_cliente_url: Mapped[str | None] = mapped_column(String(500))
     firma_mecanico_url: Mapped[str | None] = mapped_column(String(500))
+    firma_entrega_url: Mapped[str | None] = mapped_column(String(500))
+
+    # Seguimiento público y aprobación del presupuesto por el cliente.
+    # El token es el único secreto del enlace: largo y aleatorio.
+    token_publico: Mapped[str | None] = mapped_column(String(64), unique=True, index=True)
+    cotizacion_estado: Mapped[str | None] = mapped_column(String(20))  # borrador, enviada, vista, aprobada, rechazada
+    cotizacion_enviada_en: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    cotizacion_respondida_en: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    seguimiento_visto_en: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    cliente_avisado_listo_en: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    calificacion: Mapped[int | None] = mapped_column(Integer)
+    comentario_cliente: Mapped[str | None] = mapped_column(Text)
 
     vehiculo = relationship("Vehiculo", back_populates="ordenes")
     cliente = relationship("Cliente", back_populates="ordenes")
@@ -63,13 +75,26 @@ class OrdenTrabajo(Base, TenantMixin, TimestampMixin):
     checklist_recepcion = relationship("ChecklistRecepcion", back_populates="orden", uselist=False)
     inspecciones = relationship("Inspeccion", back_populates="orden", cascade="all, delete-orphan")
     comision = relationship("Comision", back_populates="orden", uselist=False)
+    registros_tiempo = relationship(
+        "RegistroTiempo", back_populates="orden", cascade="all, delete-orphan", order_by="RegistroTiempo.inicio"
+    )
+
+    @property
+    def segundos_trabajados(self) -> int:
+        ahora = datetime.now(timezone.utc)
+        return int(sum(((r.fin or ahora) - r.inicio).total_seconds() for r in self.registros_tiempo))
+
+    @property
+    def cronometro_activo(self) -> bool:
+        return any(r.fin is None for r in self.registros_tiempo)
 
     @property
     def saldo_pendiente(self) -> float:
         return max(0.0, float(self.total) - float(self.monto_pagado))
 
     def recalcular_totales(self) -> None:
-        sub = sum(float(d.subtotal) for d in self.detalles)
+        # Los ítems que el cliente rechazó no se cobran.
+        sub = sum(float(d.subtotal) for d in self.detalles if d.aprobado is not False)
         self.subtotal = round(sub, 2)
         desc = float(self.descuento or 0)
         imp = float(self.impuestos or 0)
@@ -89,6 +114,8 @@ class DetalleOrden(Base, TimestampMixin):
     precio_unitario: Mapped[float] = mapped_column(Numeric(10, 2), nullable=False)
     costo_unitario: Mapped[float] = mapped_column(Numeric(10, 2), default=0)
     subtotal: Mapped[float] = mapped_column(Numeric(10, 2), nullable=False)
+    # None = el cliente aún no responde; True/False = aprobó o rechazó este ítem.
+    aprobado: Mapped[bool | None] = mapped_column(Boolean)
 
     orden = relationship("OrdenTrabajo", back_populates="detalles")
     repuesto = relationship("Repuesto")

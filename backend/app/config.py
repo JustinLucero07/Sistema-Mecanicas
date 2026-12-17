@@ -38,6 +38,13 @@ class Settings(BaseSettings):
     plate_model_path: str = "models/placas-ecuador.pt"
     plate_country_format: str = "EC"  # ABC-1234 / AB-1234
 
+    # Dirección pública de la web: se usa en los enlaces que recibe el cliente.
+    web_url: str = "http://localhost:3000"
+
+    # Asistente con IA (opcional). Sin clave, el asistente responde 503.
+    anthropic_api_key: str | None = None
+    asistente_modelo: str = "claude-opus-5-5"
+
     # CORS
     cors_origins: list[str] = ["http://localhost:3000"]
 

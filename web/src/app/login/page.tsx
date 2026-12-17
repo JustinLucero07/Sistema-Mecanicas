@@ -27,11 +27,12 @@ export default function LoginPage() {
 
   return (
     <div className="grid min-h-screen lg:grid-cols-[1.1fr_1fr]">
-      <aside className="relative hidden flex-col justify-between overflow-hidden bg-[#0d3b3d] p-12 text-white lg:flex">
+      <aside className="blueprint relative hidden flex-col justify-between overflow-hidden bg-[#0d3b3d] p-12 text-white lg:flex">
+        <div className="pointer-events-none absolute -top-40 -right-40 size-[32rem] rounded-full bg-teal-300/10 blur-3xl" aria-hidden />
         <span className="font-display text-2xl font-semibold tracking-tight">MecánicaOS</span>
 
         <div>
-          <div className="-rotate-2">
+          <div className="stamp">
             <Plate placa="ABC-1234" size="lg" />
           </div>
           <h1 className="mt-10 max-w-[14ch] font-display text-6xl leading-[0.95] font-semibold tracking-tight">
@@ -42,7 +43,13 @@ export default function LoginPage() {
           </p>
         </div>
 
-        <p className="text-[0.87rem] text-white/55">Órdenes de trabajo, inventario y caja del taller en un solo lugar.</p>
+        <ul className="grid max-w-md grid-cols-3 gap-3 text-[0.87rem] text-white/70">
+          {["Seguimiento en vivo por WhatsApp", "Aprobación del presupuesto con un toque", "Recordatorios que traen clientes"].map((t, i) => (
+            <li key={t} className="rise rounded-xl border border-white/10 bg-white/5 p-3" style={{ animationDelay: `${300 + i * 120}ms` }}>
+              {t}
+            </li>
+          ))}
+        </ul>
       </aside>
 
       <main className="flex items-center justify-center px-6 py-12">

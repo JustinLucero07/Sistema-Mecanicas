@@ -27,6 +27,16 @@ class DetalleOrdenOut(DetalleOrdenBase):
     model_config = ConfigDict(from_attributes=True)
     id: int
     subtotal: float
+    aprobado: bool | None = None
+
+
+class RegistroTiempoOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: int
+    mecanico_id: int
+    inicio: datetime
+    fin: datetime | None = None
+    nota: str | None = None
 
 
 class FotoOut(BaseModel):
@@ -92,6 +102,20 @@ class OrdenTrabajoOut(OrdenTrabajoBase):
     fecha_entrega_real: datetime | None = None
     firma_cliente_url: UrlArchivo = None
     firma_mecanico_url: UrlArchivo = None
+    firma_entrega_url: UrlArchivo = None
+
+    token_publico: str | None = None
+    cotizacion_estado: str | None = None
+    cotizacion_enviada_en: datetime | None = None
+    cotizacion_respondida_en: datetime | None = None
+    seguimiento_visto_en: datetime | None = None
+    cliente_avisado_listo_en: datetime | None = None
+    calificacion: int | None = None
+    comentario_cliente: str | None = None
+    segundos_trabajados: int = 0
+    cronometro_activo: bool = False
+    actualizado_en: datetime | None = None
+    registros_tiempo: list[RegistroTiempoOut] = []
 
     detalles: list[DetalleOrdenOut] = []
     fotos: list[FotoOut] = []
@@ -100,3 +124,16 @@ class OrdenTrabajoOut(OrdenTrabajoBase):
     vehiculo: VehiculoOut | None = None
     cliente: ClienteOut | None = None
     mecanico: UsuarioOut | None = None
+
+
+class EnlaceClienteOut(BaseModel):
+    """Enlace público y mensaje listo para enviar por WhatsApp."""
+
+    url: str
+    mensaje: str
+    whatsapp_url: str
+    telefono: str | None = None
+
+
+class CronometroIn(BaseModel):
+    nota: str | None = None

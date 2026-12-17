@@ -1,13 +1,15 @@
-from datetime import date
+from datetime import date, datetime, timedelta, timezone
 
 from dateutil.relativedelta import relativedelta
 from fastapi import APIRouter, Depends
+from pydantic import BaseModel
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.core.deps import get_current_tenant_id, require_finanzas
 from app.database import get_db
-from app.models.base import CategoriaEgreso, EstadoComision, EstadoCuenta, EstadoOrden, RolUsuario
+from app.models.base import CategoriaEgreso, EstadoComision, EstadoCuenta, EstadoOrden, RolUsuario, TipoDetalleOrden
+from app.models.operacion import RegistroTiempo
 from app.models.cliente import Cliente
 from app.models.financiero import CuentaPorCobrar, CuentaPorPagar, Egreso, Ingreso
 from app.models.inventario import Repuesto
@@ -301,5 +303,158 @@ def dashboard(
                 repuesto_id=r.id, nombre=r.nombre, stock_actual=r.stock_actual, stock_minimo=r.stock_minimo
             )
             for r in repuestos_bajos
+        ],
+    )
+
+
+# ------------------------------------------------ Rentabilidad y productividad
+class RentabilidadOrden(BaseModel):
+    orden_id: int
+    numero_orden: str | None
+    placa: str | None
+    fecha: datetime
+    mano_obra: float
+    repuestos_venta: float
+    repuestos_costo: float
+    servicios_externos: float
+    total: float
+    margen: float
+    margen_pct: float | None
+    horas: float
+
+
+class RentabilidadResumen(BaseModel):
+    ordenes: list[RentabilidadOrden]
+    total_vendido: float
+    total_margen: float
+    margen_pct: float | None
+    ticket_promedio: float
+    horas_totales: float
+    valor_por_hora: float | None
+
+
+@router.get("/rentabilidad", response_model=RentabilidadResumen)
+def rentabilidad(
+    dias: int = 30,
+    org_id: int = Depends(get_current_tenant_id),
+    db: Session = Depends(get_db),
+) -> RentabilidadResumen:
+    """Margen real de cada orden entregada: lo cobrado menos el costo de los repuestos."""
+    desde = datetime.now(timezone.utc) - timedelta(days=dias)
+    ordenes = (
+        db.query(OrdenTrabajo)
+        .filter(
+            OrdenTrabajo.organizacion_id == org_id,
+            OrdenTrabajo.estado == EstadoOrden.ENTREGADO,
+            OrdenTrabajo.fecha_entrega_real >= desde,
+        )
+        .order_by(OrdenTrabajo.fecha_entrega_real.desc())
+        .all()
+    )
+    filas = []
+    for o in ordenes:
+        validos = [d for d in o.detalles if d.aprobado is not False]
+        mo = sum(float(d.subtotal) for d in validos if d.tipo == TipoDetalleOrden.MANO_OBRA)
+        rv = sum(float(d.subtotal) for d in validos if d.tipo == TipoDetalleOrden.REPUESTO)
+        rc = sum(float(d.costo_unitario or 0) * float(d.cantidad) for d in validos if d.tipo != TipoDetalleOrden.MANO_OBRA)
+        se = sum(float(d.subtotal) for d in validos if d.tipo == TipoDetalleOrden.SERVICIO_EXTERNO)
+        total = float(o.total or 0)
+        margen = round(total - float(o.impuestos or 0) - rc, 2)
+        filas.append(RentabilidadOrden(
+            orden_id=o.id, numero_orden=o.numero_orden, placa=o.vehiculo.placa if o.vehiculo else None,
+            fecha=o.fecha_entrega_real or o.fecha_ingreso, mano_obra=mo, repuestos_venta=rv, repuestos_costo=round(rc, 2),
+            servicios_externos=se, total=total, margen=margen,
+            margen_pct=round(margen / (total - float(o.impuestos or 0)) * 100, 1) if total - float(o.impuestos or 0) > 0 else None,
+            horas=round(o.segundos_trabajados / 3600, 2),
+        ))
+    vendido = sum(f.total for f in filas)
+    margen = sum(f.margen for f in filas)
+    horas = sum(f.horas for f in filas)
+    return RentabilidadResumen(
+        ordenes=filas, total_vendido=round(vendido, 2), total_margen=round(margen, 2),
+        margen_pct=round(margen / vendido * 100, 1) if vendido else None,
+        ticket_promedio=round(vendido / len(filas), 2) if filas else 0,
+        horas_totales=round(horas, 1), valor_por_hora=round(margen / horas, 2) if horas else None,
+    )
+
+
+class ProductividadMecanico(BaseModel):
+    mecanico_id: int
+    nombre: str
+    horas: float
+    ordenes_trabajadas: int
+    ordenes_entregadas: int
+    calificacion_promedio: float | None
+    en_curso: str | None = None
+
+
+@router.get("/productividad", response_model=list[ProductividadMecanico])
+def productividad(
+    dias: int = 30,
+    org_id: int = Depends(get_current_tenant_id),
+    db: Session = Depends(get_db),
+) -> list[ProductividadMecanico]:
+    ahora = datetime.now(timezone.utc)
+    desde = ahora - timedelta(days=dias)
+    mecanicos = (
+        db.query(Usuario)
+        .filter(Usuario.organizacion_id == org_id, Usuario.rol == RolUsuario.MECANICO, Usuario.activo.is_(True))
+        .all()
+    )
+    salida = []
+    for m in mecanicos:
+        registros = (
+            db.query(RegistroTiempo)
+            .filter(RegistroTiempo.mecanico_id == m.id, RegistroTiempo.inicio >= desde)
+            .all()
+        )
+        segundos = sum(((r.fin or ahora) - r.inicio).total_seconds() for r in registros)
+        activo = next((r for r in registros if r.fin is None), None)
+        entregadas = (
+            db.query(OrdenTrabajo)
+            .filter(
+                OrdenTrabajo.organizacion_id == org_id, OrdenTrabajo.mecanico_id == m.id,
+                OrdenTrabajo.estado == EstadoOrden.ENTREGADO, OrdenTrabajo.fecha_entrega_real >= desde,
+            )
+            .all()
+        )
+        notas = [o.calificacion for o in entregadas if o.calificacion]
+        salida.append(ProductividadMecanico(
+            mecanico_id=m.id, nombre=m.nombre, horas=round(segundos / 3600, 1),
+            ordenes_trabajadas=len({r.orden_id for r in registros}), ordenes_entregadas=len(entregadas),
+            calificacion_promedio=round(sum(notas) / len(notas), 1) if notas else None,
+            en_curso=(activo.orden.vehiculo.placa if activo and activo.orden and activo.orden.vehiculo else None),
+        ))
+    return sorted(salida, key=lambda p: p.horas, reverse=True)
+
+
+class Satisfaccion(BaseModel):
+    promedio: float | None
+    total: int
+    distribucion: dict[int, int]
+    recientes: list[dict]
+
+
+@router.get("/satisfaccion", response_model=Satisfaccion)
+def satisfaccion(org_id: int = Depends(get_current_tenant_id), db: Session = Depends(get_db)) -> Satisfaccion:
+    ordenes = (
+        db.query(OrdenTrabajo)
+        .filter(OrdenTrabajo.organizacion_id == org_id, OrdenTrabajo.calificacion.isnot(None))
+        .order_by(OrdenTrabajo.fecha_entrega_real.desc())
+        .all()
+    )
+    dist = {i: 0 for i in range(1, 6)}
+    for o in ordenes:
+        dist[o.calificacion] += 1
+    return Satisfaccion(
+        promedio=round(sum(o.calificacion for o in ordenes) / len(ordenes), 2) if ordenes else None,
+        total=len(ordenes),
+        distribucion=dist,
+        recientes=[
+            {
+                "orden_id": o.id, "placa": o.vehiculo.placa if o.vehiculo else None, "estrellas": o.calificacion,
+                "comentario": o.comentario_cliente, "fecha": o.fecha_entrega_real.isoformat() if o.fecha_entrega_real else None,
+            }
+            for o in ordenes[:10]
         ],
     )

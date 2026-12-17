@@ -47,6 +47,10 @@ services:
       DATABASE_URL: postgresql+psycopg2://mecanica:${POSTGRES_PASSWORD}@db:5432/mecanica
       SECRET_KEY: ${SECRET_KEY}
       CORS_ORIGINS: '["https://${DOMINIO_APP}"]'
+      # Enlaces que recibe el cliente por WhatsApp (seguimiento y aprobación)
+      WEB_URL: https://${DOMINIO_APP}
+      # Asistente de diagnóstico con IA (opcional: vacío = desactivado)
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
       S3_ENDPOINT_URL: http://minio:9000
       S3_PUBLIC_ENDPOINT_URL: https://${DOMINIO_ARCHIVOS}
       S3_ACCESS_KEY: ${MINIO_USUARIO}
