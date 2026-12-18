@@ -17,6 +17,7 @@ from app.routers import (
     auditoria,
     auth,
     clientes,
+    crecimiento,
     financiero,
     inventario,
     notificaciones,
@@ -99,6 +100,7 @@ app.include_router(reportes.router)
 app.include_router(auditoria.router)
 app.include_router(agenda.router)
 app.include_router(taller.router)
+app.include_router(crecimiento.router)
 app.include_router(notificaciones.router)
 app.include_router(publico.router)
 app.include_router(asistente.router)

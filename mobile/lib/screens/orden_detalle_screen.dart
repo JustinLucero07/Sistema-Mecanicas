@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
+import '../campo_dictado.dart';
 import '../glass.dart';
 import '../models/models.dart';
 import '../services/api_client.dart';
@@ -12,6 +13,7 @@ import '../services/auth_service.dart';
 import '../theme.dart';
 import '../utils/format.dart';
 import '../widgets.dart';
+import 'agregar_rapido.dart';
 import 'escaner_codigo_screen.dart';
 import 'firma_sheet.dart';
 import 'vehiculo_detalle_screen.dart';
@@ -439,10 +441,16 @@ class _OrdenDetalleScreenState extends State<OrdenDetalleScreen> {
   Future<void> _whatsapp(String ruta) async {
     try {
       final r = await apiClient.post('/api/ordenes/${widget.ordenId}/$ruta');
-      await launchUrl(
-        Uri.parse(r['whatsapp_url']),
-        mode: LaunchMode.externalApplication,
-      );
+      if (r['enviado'] == true) {
+        if (mounted) {
+          avisar(context, 'Mensaje enviado al cliente por WhatsApp.');
+        }
+      } else {
+        await launchUrl(
+          Uri.parse(r['whatsapp_url']),
+          mode: LaunchMode.externalApplication,
+        );
+      }
       _recargar();
     } catch (e) {
       if (mounted) {
@@ -848,30 +856,17 @@ class _OrdenDetalleScreenState extends State<OrdenDetalleScreen> {
 
                   // Diagnóstico
                   seccion('Diagnóstico y trabajo'),
-                  TextField(
+                  CampoDictado(
                     controller: _diagnosticoCtrl,
                     enabled: !orden.cerrada,
-                    minLines: 2,
-                    maxLines: 6,
-                    textCapitalization: TextCapitalization.sentences,
-                    decoration: const InputDecoration(
-                      labelText: 'Diagnóstico',
-                      alignLabelWithHint: true,
-                      helperText:
-                          'Toca el micrófono del teclado para dictar en vez de escribir.',
-                    ),
+                    label: 'Diagnóstico',
+                    ayuda: 'Toca el micrófono para dictar en vez de escribir.',
                   ),
                   const SizedBox(height: 12),
-                  TextField(
+                  CampoDictado(
                     controller: _trabajoCtrl,
                     enabled: !orden.cerrada,
-                    minLines: 2,
-                    maxLines: 6,
-                    textCapitalization: TextCapitalization.sentences,
-                    decoration: const InputDecoration(
-                      labelText: 'Trabajo realizado',
-                      alignLabelWithHint: true,
-                    ),
+                    label: 'Trabajo realizado',
                   ),
                   if (!orden.cerrada) ...[
                     const SizedBox(height: 12),
@@ -979,6 +974,13 @@ class _OrdenDetalleScreenState extends State<OrdenDetalleScreen> {
 
                   // Trabajos y repuestos
                   seccion('Trabajos y repuestos'),
+                  if (!orden.cerrada)
+                    AgregarRapido(
+                      ordenId: orden.id,
+                      vehiculoId: orden.vehiculoId,
+                      ejecutar: (accion, mensaje) => _ejecutar(accion, listo: mensaje),
+                    ),
+                  if (!orden.cerrada) const SizedBox(height: 12),
                   Panel(
                     padding: EdgeInsets.zero,
                     child: Column(

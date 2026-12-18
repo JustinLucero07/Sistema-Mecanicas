@@ -8,6 +8,7 @@ import { estadoOrden, etiqueta, formatoFecha, formatoKm, formatoMoneda, nombreCl
 import type { TimelineEvento, Vehiculo } from "@/lib/types";
 import RecepcionForm from "@/components/RecepcionForm";
 import { Documentos, Mantenimiento } from "@/components/vehiculo/DocumentosYMantenimiento";
+import SaludVehiculo from "@/components/vehiculo/SaludVehiculo";
 import { Alert, Badge, Button, Card, EmptyState, Modal, Plate, Select, Skeleton, Tabs } from "@/components/ui";
 
 type Tab = "historial" | "fotos" | "documentos" | "datos";
@@ -135,6 +136,8 @@ export default function VehiculoDetalle({ vehiculoId }: { vehiculoId: number }) 
       </Card>
 
       {error && <Alert>{error}</Alert>}
+
+      <SaludVehiculo vehiculoId={vehiculo.id} />
 
       <Tabs
         value={tab}

@@ -16,6 +16,8 @@ import Asistente from "@/components/orden/Asistente";
 import ClientePanel from "@/components/orden/ClientePanel";
 import Cronometro from "@/components/orden/Cronometro";
 import InspeccionPanel from "@/components/orden/Inspeccion";
+import AgregarRapido, { AvisoPendientes } from "@/components/orden/AgregarRapido";
+import { lanzarConfeti } from "@/lib/confeti";
 
 type Mecanico = { id: number; nombre: string; rol: string; activo: boolean };
 
@@ -102,6 +104,7 @@ export default function OrdenDetalle({ ordenId }: { ordenId: number }) {
 
   const cambiarEstado = (estado: EstadoOrden) => {
     const anterior = orden.estado;
+    if (estado === "entregado" || estado === "listo_para_entregar") window.setTimeout(() => lanzarConfeti(), 250);
     return ejecutar(
       () => api.patch<OrdenTrabajo>(`/api/ordenes/${orden.id}`, { estado }),
       `La orden pasó a “${estadoOrden(estado).label}”.`,
@@ -241,6 +244,8 @@ export default function OrdenDetalle({ ordenId }: { ordenId: number }) {
 
       {error && <Alert>{error}</Alert>}
 
+      {!cerrada && <AvisoPendientes orden={orden} />}
+
       <div className="grid items-start gap-4 lg:grid-cols-[1fr_22rem]">
         <div className="space-y-4">
           <Card>
@@ -357,6 +362,24 @@ export default function OrdenDetalle({ ordenId }: { ordenId: number }) {
               )}
             </form>
           </Card>
+
+          {!cerrada && <AgregarRapido orden={orden} onCambio={aplicar} />}
+
+          {orden.fotos.some((f) => f.tipo === "comprobante") && (
+            <Card>
+              <CardHeader title="Comprobantes enviados por el cliente" description="Verifica la transferencia y registra el pago en Cobro." />
+              <div className="flex flex-wrap gap-3 p-5">
+                {orden.fotos
+                  .filter((f) => f.tipo === "comprobante")
+                  .map((f) => (
+                    <a key={f.id} href={f.url} target="_blank" rel="noreferrer" className="block overflow-hidden rounded-lg border border-line">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={f.url} alt="Comprobante de pago" className="h-40 w-auto object-contain" />
+                    </a>
+                  ))}
+              </div>
+            </Card>
+          )}
 
           <Card className="overflow-hidden">
             <CardHeader title="Mano de obra y repuestos" description="Los repuestos elegidos del inventario se descuentan del stock." />

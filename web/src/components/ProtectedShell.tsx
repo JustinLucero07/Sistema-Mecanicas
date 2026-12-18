@@ -33,6 +33,7 @@ import { etiqueta } from "@/lib/format";
 import type { Rol } from "@/lib/types";
 import CommandPalette from "@/components/CommandPalette";
 import NotificationBell from "@/components/NotificationBell";
+import SelectorSucursal from "@/components/SelectorSucursal";
 import ScannerModal from "@/components/ScannerModal";
 import TerminosGate from "@/components/TerminosGate";
 import { Button, cn } from "@/components/ui";
@@ -180,6 +181,7 @@ export default function ProtectedShell({ children }: { children: React.ReactNode
             </kbd>
           </button>
 
+          <SelectorSucursal />
           <a href="/tv" target="_blank" title="Modo TV para la pantalla del taller" aria-label="Abrir modo TV" className="hidden rounded-lg p-2 text-ink-2 hover:bg-raised hover:text-ink md:block">
             <Monitor className="size-[1.15rem]" />
           </a>

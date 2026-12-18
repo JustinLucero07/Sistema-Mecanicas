@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import DamageMap, { type MarcaDano } from "@/components/DamageMap";
 import { Plus, Trash2 } from "lucide-react";
 import { api, ApiError } from "@/lib/api";
+import { sucursalActual } from "@/lib/sucursal";
 import { formatoKm, formatoMoneda } from "@/lib/format";
 import type { OrdenTrabajo, Vehiculo } from "@/lib/types";
 import { Alert, Button, Field, Input, Select, Textarea, cn } from "@/components/ui";
@@ -67,6 +68,7 @@ export default function RecepcionForm({ vehiculo, onCancel }: { vehiculo: Vehicu
     try {
       const orden = await api.post<OrdenTrabajo>("/api/ordenes", {
         vehiculo_id: vehiculo.id,
+        sucursal_id: sucursalActual(),
         motivo_ingreso: motivo,
         kilometraje_ingreso: kilometraje ? Number(kilometraje) : null,
         detalles: lineas

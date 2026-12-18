@@ -8,6 +8,10 @@
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
 	<string>MecánicaOS</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Se usa el micrófono para dictar el diagnóstico y el trabajo realizado.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>Se convierte tu voz en texto para escribir el diagnóstico sin teclear.</string>
 	<key>NSCameraUsageDescription</key>
 	<string>Se usa la cámara para leer la placa del vehículo, fotografiar su estado al recibirlo y escanear códigos de barras de repuestos.</string>
 	<key>NSPhotoLibraryUsageDescription</key>

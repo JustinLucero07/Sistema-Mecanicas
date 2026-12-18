@@ -4,7 +4,8 @@ import { useEffect, useState } from "react";
 import { Building, ImageUp, Plus } from "lucide-react";
 import { api, ApiError } from "@/lib/api";
 import { useToast } from "@/lib/toast";
-import { Badge, Button, Card, CardHeader, Field, Input, Modal, PageHeader, Skeleton } from "@/components/ui";
+import { Badge, Button, Card, CardHeader, Field, Input, Modal, PageHeader, Select, Skeleton } from "@/components/ui";
+import Paquetes from "@/components/config/Paquetes";
 
 interface Org {
   nombre: string;
@@ -17,6 +18,11 @@ interface Org {
   iva_pct: number;
   comision_pct: number;
   mensaje_pie: string | null;
+  banco_nombre: string | null;
+  banco_tipo_cuenta: string | null;
+  banco_numero: string | null;
+  banco_titular: string | null;
+  banco_identificacion: string | null;
 }
 
 interface Sucursal {
@@ -56,6 +62,11 @@ export default function ConfiguracionPage() {
           iva_pct: Number(org.iva_pct),
           comision_pct: Number(org.comision_pct),
           mensaje_pie: org.mensaje_pie,
+          banco_nombre: org.banco_nombre || null,
+          banco_tipo_cuenta: org.banco_tipo_cuenta || null,
+          banco_numero: org.banco_numero || null,
+          banco_titular: org.banco_titular || null,
+          banco_identificacion: org.banco_identificacion || null,
         }),
       );
       toast.ok("Datos del taller guardados.");
@@ -133,6 +144,29 @@ export default function ConfiguracionPage() {
             <Field label="Mensaje al pie de los documentos" className="sm:col-span-2">
               <Input value={org.mensaje_pie ?? ""} onChange={set("mensaje_pie")} placeholder="Garantía de 3 meses o 5 000 km en mano de obra" />
             </Field>
+            <div className="mt-2 border-t border-line pt-4 sm:col-span-2">
+              <p className="font-display text-lg font-semibold">Cobro por transferencia</p>
+              <p className="text-[0.87rem] text-ink-3">El cliente ve estos datos en su enlace cuando tiene saldo, y puede subir la foto del comprobante.</p>
+            </div>
+            <Field label="Banco">
+              <Input value={org.banco_nombre ?? ""} onChange={set("banco_nombre")} placeholder="Banco Pichincha" />
+            </Field>
+            <Field label="Tipo de cuenta">
+              <Select value={org.banco_tipo_cuenta ?? ""} onChange={(e) => setOrg({ ...org, banco_tipo_cuenta: e.target.value })}>
+                <option value="">—</option>
+                <option value="ahorros">Ahorros</option>
+                <option value="corriente">Corriente</option>
+              </Select>
+            </Field>
+            <Field label="Número de cuenta">
+              <Input value={org.banco_numero ?? ""} onChange={set("banco_numero")} inputMode="numeric" />
+            </Field>
+            <Field label="Titular">
+              <Input value={org.banco_titular ?? ""} onChange={set("banco_titular")} />
+            </Field>
+            <Field label="Cédula o RUC del titular">
+              <Input value={org.banco_identificacion ?? ""} onChange={set("banco_identificacion")} />
+            </Field>
             <div className="flex justify-end sm:col-span-2">
               <Button type="submit" disabled={guardando}>
                 {guardando ? "Guardando…" : "Guardar cambios"}
@@ -159,6 +193,8 @@ export default function ConfiguracionPage() {
           </div>
         </Card>
       </div>
+
+      <Paquetes />
 
       <Card>
         <CardHeader

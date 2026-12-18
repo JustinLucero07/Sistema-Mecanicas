@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from sqlalchemy import DateTime, ForeignKey, String, Text
+from sqlalchemy import JSON, Boolean, DateTime, ForeignKey, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database import Base
@@ -39,3 +39,18 @@ class Notificacion(Base, TenantMixin, TimestampMixin):
     mensaje: Mapped[str | None] = mapped_column(Text)
     enlace: Mapped[str | None] = mapped_column(String(255))  # ruta interna, p. ej. /ordenes/12
     leida_en: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class PaqueteServicio(Base, TenantMixin, TimestampMixin):
+    """Trabajo predefinido ("cambio de aceite completo") que se agrega a una orden de un toque.
+
+    `items` es una lista de líneas: {tipo, descripcion, cantidad, precio_unitario, repuesto_id}.
+    """
+
+    __tablename__ = "paquetes_servicio"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    nombre: Mapped[str] = mapped_column(String(120), nullable=False)
+    descripcion: Mapped[str | None] = mapped_column(String(255))
+    items: Mapped[list] = mapped_column(JSON, nullable=False, default=list)
+    activo: Mapped[bool] = mapped_column(Boolean, default=True, server_default="true", nullable=False)

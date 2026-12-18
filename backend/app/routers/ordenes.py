@@ -43,6 +43,7 @@ from app.services.enlaces import (
     telefono_whatsapp,
     url_seguimiento,
 )
+from app.services import whatsapp
 from app.services.notificaciones import ROLES_RECEPCION, notificar
 from app.services.storage import subir_archivo, url_firmada
 
@@ -570,10 +571,15 @@ def _telefono_cliente(orden: OrdenTrabajo) -> str | None:
     return cliente.whatsapp or cliente.telefono
 
 
-def _enlace(orden: OrdenTrabajo, mensaje: str, url: str) -> EnlaceClienteOut:
+def _enlace(orden: OrdenTrabajo, mensaje: str, url: str, enviar: bool = True) -> EnlaceClienteOut:
+    """Envía solo por WhatsApp si está configurado; si no, devuelve el enlace wa.me para un toque."""
     telefono = _telefono_cliente(orden)
     return EnlaceClienteOut(
-        url=url, mensaje=mensaje, whatsapp_url=enlace_whatsapp(telefono, mensaje), telefono=telefono_whatsapp(telefono)
+        url=url,
+        mensaje=mensaje,
+        whatsapp_url=enlace_whatsapp(telefono, mensaje),
+        telefono=telefono_whatsapp(telefono),
+        enviado=enviar and whatsapp.enviar(telefono, mensaje),
     )
 
 
@@ -642,6 +648,7 @@ def enviar_cotizacion(
 @router.post("/{orden_id}/enlace-seguimiento", response_model=EnlaceClienteOut)
 def enlace_seguimiento(
     orden_id: int,
+    enviar: bool = True,
     org_id: int = Depends(get_current_tenant_id),
     db: Session = Depends(get_db),
 ) -> EnlaceClienteOut:
@@ -653,7 +660,7 @@ def enlace_seguimiento(
         f"Puede seguir el avance de la reparación en vivo aquí: {url}"
     ).replace("Hola , ", "Hola, ")
     db.commit()
-    return _enlace(orden, mensaje, url)
+    return _enlace(orden, mensaje, url, enviar=enviar)
 
 
 @router.post("/{orden_id}/avisar-listo", response_model=EnlaceClienteOut)
@@ -744,3 +751,61 @@ def trabajo_activo(
         .first()
     )
     return registro.orden if registro else None
+
+
+# ------------------------------------------------------------- Paquetes y pendientes
+@router.post("/{orden_id}/paquete/{paquete_id}", response_model=OrdenTrabajoOut)
+def agregar_paquete(
+    orden_id: int,
+    paquete_id: int,
+    org_id: int = Depends(get_current_tenant_id),
+    db: Session = Depends(get_db),
+) -> OrdenTrabajo:
+    """Agrega todas las líneas de un paquete de servicio; los repuestos se descuentan del inventario."""
+    from app.models.operacion import PaqueteServicio
+
+    orden = _orden_o_404(db, orden_id, org_id)
+    paquete = db.query(PaqueteServicio).filter(PaqueteServicio.id == paquete_id, PaqueteServicio.organizacion_id == org_id).first()
+    if not paquete:
+        raise HTTPException(status_code=404, detail="Paquete no encontrado")
+    for item in paquete.items:
+        linea = DetalleOrdenCreate(**item)
+        detalle = DetalleOrden(orden_id=orden.id, subtotal=_calcular_subtotal(linea), **linea.model_dump())
+        if detalle.repuesto_id:
+            r = db.query(Repuesto).filter(Repuesto.id == detalle.repuesto_id, Repuesto.organizacion_id == org_id).first()
+            if r:
+                detalle.costo_unitario = float(r.costo_compra or 0)
+        db.add(detalle)
+        db.flush()
+        _descontar_inventario(db, orden, detalle, org_id)
+    orden.recalcular_totales()
+    db.commit()
+    db.refresh(orden)
+    return orden
+
+
+@router.post("/{orden_id}/retomar-pendiente/{detalle_id}", response_model=OrdenTrabajoOut)
+def retomar_pendiente(
+    orden_id: int,
+    detalle_id: int,
+    org_id: int = Depends(get_current_tenant_id),
+    db: Session = Depends(get_db),
+) -> OrdenTrabajo:
+    """Copia a esta orden un trabajo que el cliente rechazó en una visita anterior."""
+    orden = _orden_o_404(db, orden_id, org_id)
+    viejo = db.query(DetalleOrden).join(OrdenTrabajo).filter(DetalleOrden.id == detalle_id, OrdenTrabajo.organizacion_id == org_id).first()
+    if not viejo or viejo.aprobado is not False:
+        raise HTTPException(status_code=404, detail="Trabajo pendiente no encontrado")
+    nuevo = DetalleOrden(
+        orden_id=orden.id, tipo=viejo.tipo, descripcion=viejo.descripcion, cantidad=viejo.cantidad,
+        precio_unitario=viejo.precio_unitario, costo_unitario=viejo.costo_unitario, subtotal=viejo.subtotal,
+        repuesto_id=viejo.repuesto_id,
+    )
+    db.add(nuevo)
+    db.flush()
+    _descontar_inventario(db, orden, nuevo, org_id)
+    viejo.rechazo_resuelto_en = datetime.now(timezone.utc)
+    orden.recalcular_totales()
+    db.commit()
+    db.refresh(orden)
+    return orden

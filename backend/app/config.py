@@ -45,6 +45,13 @@ class Settings(BaseSettings):
     anthropic_api_key: str | None = None
     asistente_modelo: str = "claude-opus-5-5"
 
+    # WhatsApp Business Cloud API (opcional): envío automático de mensajes.
+    whatsapp_token: str | None = None
+    whatsapp_phone_id: str | None = None
+    whatsapp_plantilla: str = "aviso_taller"
+    whatsapp_idioma: str = "es"
+    whatsapp_api_version: str = "v23.0"
+
     # CORS
     cors_origins: list[str] = ["http://localhost:3000"]
 

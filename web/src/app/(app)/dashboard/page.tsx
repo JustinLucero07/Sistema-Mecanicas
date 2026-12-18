@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { CarFront, Plus } from "lucide-react";
 import { api, ApiError } from "@/lib/api";
+import { conSucursal } from "@/lib/sucursal";
 import { useAuth } from "@/lib/auth-context";
 import { estadoOrden, etiqueta, formatoMoneda, formatoPct, nombreCategoria, nombreMes } from "@/lib/format";
 import type { DashboardFinanciero, EstadoOrden, OrdenTrabajo } from "@/lib/types";
@@ -54,7 +55,7 @@ export default function DashboardPage() {
   const cargarOrdenes = useCallback(
     () =>
       api
-        .get<OrdenTrabajo[]>("/api/ordenes")
+        .get<OrdenTrabajo[]>(conSucursal("/api/ordenes"))
         .then(setOrdenes)
         .catch((err) => setError(err instanceof ApiError ? err.message : "No se pudo cargar el taller. Revisa la conexión con el servidor.")),
     [],

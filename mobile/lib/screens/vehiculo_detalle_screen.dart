@@ -4,6 +4,7 @@ import '../models/models.dart';
 import '../services/api_client.dart';
 import '../theme.dart';
 import '../utils/format.dart';
+import '../salud_gauge.dart';
 import '../widgets.dart';
 import 'orden_detalle_screen.dart';
 import 'recepcion_sheet.dart';
@@ -101,6 +102,8 @@ class _VehiculoDetalleScreenState extends State<VehiculoDetalleScreen> {
             Text(v.nombre, style: displayStyle(context, size: 34)),
             const SizedBox(height: 4),
             Text(v.cliente?.nombreCompleto ?? 'Sin cliente', style: TextStyle(color: c.ink2, fontSize: 16)),
+            const SizedBox(height: 14),
+            TarjetaSalud(vehiculoId: v.id),
             if (v.enTaller || (faltan != null && faltan <= 1000)) ...[
               const SizedBox(height: 10),
               Wrap(spacing: 8, runSpacing: 6, children: [

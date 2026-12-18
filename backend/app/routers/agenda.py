@@ -10,6 +10,7 @@ from app.database import get_db
 from app.models.base import EstadoBahia
 from app.models.citas import Bahia, Cita
 from app.schemas.agenda import BahiaCreate, BahiaOut, BahiaUpdate, CitaCreate, CitaOut, CitaUpdate
+from app.services import whatsapp
 from app.services.enlaces import enlace_whatsapp
 from app.services.notificaciones import notificar
 
@@ -79,7 +80,9 @@ def eliminar_cita(cita_id: int, org_id: int = Depends(get_current_tenant_id), db
 
 
 @router.get("/citas/{cita_id}/recordatorio")
-def recordatorio_cita(cita_id: int, org_id: int = Depends(get_current_tenant_id), db: Session = Depends(get_db)) -> dict:
+def recordatorio_cita(
+    cita_id: int, enviar: bool = False, org_id: int = Depends(get_current_tenant_id), db: Session = Depends(get_db)
+) -> dict:
     """Mensaje de confirmación de la cita listo para WhatsApp."""
     cita = _cita_o_404(db, cita_id, org_id)
     cliente = cita.cliente
@@ -91,7 +94,8 @@ def recordatorio_cita(cita_id: int, org_id: int = Depends(get_current_tenant_id)
         f"el {dias[fecha.weekday()]} {fecha.day:02d}/{fecha.month:02d} a las {fecha:%H:%M}. ¿Nos confirma su asistencia?"
     )
     telefono = (cliente.whatsapp or cliente.telefono) if cliente else None
-    return {"mensaje": mensaje, "whatsapp_url": enlace_whatsapp(telefono, mensaje)}
+    enviado = enviar and whatsapp.enviar(telefono, mensaje)
+    return {"mensaje": mensaje, "whatsapp_url": enlace_whatsapp(telefono, mensaje), "enviado": enviado}
 
 
 # ----------------------------------------------------------------- Bahías

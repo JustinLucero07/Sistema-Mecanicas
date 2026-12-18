@@ -160,6 +160,7 @@ export interface EnlaceCliente {
   mensaje: string;
   whatsapp_url: string;
   telefono: string | null;
+  enviado?: boolean;
 }
 
 export interface Notificacion {

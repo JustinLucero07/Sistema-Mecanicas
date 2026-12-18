@@ -72,6 +72,10 @@ class SeguimientoOut(BaseModel):
     calificacion: int | None = None
     fotos: list[FotoPublica]
     inspeccion: list[PuntoInspeccionPublico]
+    # Datos para pagar por transferencia (solo si hay saldo y el taller los configuró).
+    pago: dict | None = None
+    comprobante_enviado: bool = False
+    salud: dict | None = None
 
 
 class RespuestaCotizacion(BaseModel):

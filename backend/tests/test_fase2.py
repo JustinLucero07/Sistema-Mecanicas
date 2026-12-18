@@ -146,3 +146,88 @@ def test_asistente_sin_clave():
     if not estado["disponible"]:
         res = client.post("/api/asistente/diagnostico", headers=ADMIN, json={"sintomas": "Ruido al frenar"})
         assert res.status_code == 503
+
+
+def test_whatsapp_automatico(monkeypatch):
+    """Con la API de WhatsApp configurada se envía solo; imprimir no envía nada."""
+    from app.services import whatsapp
+
+    enviados = []
+    monkeypatch.setattr(whatsapp, "enviar", lambda numero, mensaje: enviados.append(numero) or True)
+    orden = _orden_nueva()
+    r = client.post(f"/api/ordenes/{orden['id']}/enlace-seguimiento", headers=ADMIN).json()
+    assert r["enviado"] is True and len(enviados) == 1
+    r = client.post(f"/api/ordenes/{orden['id']}/enlace-seguimiento?enviar=false", headers=ADMIN).json()
+    assert r["enviado"] is False and len(enviados) == 1
+
+
+def test_whatsapp_sin_configurar_no_envia():
+    from app.services import whatsapp
+
+    assert whatsapp.configurado() is False
+    assert whatsapp.enviar("0991234567", "hola") is False
+
+
+def test_rechazado_queda_pendiente_y_se_retoma():
+    orden = _orden_nueva()
+    oid = orden["id"]
+    a = client.post(f"/api/ordenes/{oid}/detalles", headers=ADMIN, json={"tipo": "mano_obra", "descripcion": "Cambio de amortiguadores", "cantidad": 1, "precio_unitario": 120}).json()
+    b = client.post(f"/api/ordenes/{oid}/detalles", headers=ADMIN, json={"tipo": "mano_obra", "descripcion": "Lavado de motor", "cantidad": 1, "precio_unitario": 15}).json()
+    amort, lavado = a["detalles"][0]["id"], b["detalles"][1]["id"]
+    token = client.post(f"/api/ordenes/{oid}/enviar-cotizacion", headers=ADMIN).json()["url"].rsplit("/", 1)[1]
+    client.post(f"/api/publico/orden/{token}/respuesta", json={"aprobados": [lavado], "rechazados": [amort]})
+    client.patch(f"/api/ordenes/{oid}", headers=ADMIN, json={"estado": "entregado"})
+
+    vid = orden["vehiculo_id"]
+    salud = client.get(f"/api/taller/salud/{vid}", headers=ADMIN).json()
+    assert [p["descripcion"] for p in salud["pendientes"]] == ["Cambio de amortiguadores"]
+    assert salud["puntaje"] < 100
+    lista = client.get("/api/taller/trabajos-pendientes", headers=ADMIN).json()
+    mio = next(p for p in lista if p["vehiculo_id"] == vid)
+    assert mio["total"] == 120 and "amortiguadores" in mio["mensaje"]
+
+    # En la siguiente visita se retoma con un toque y deja de estar pendiente.
+    nueva = client.post("/api/ordenes", headers=ADMIN, json={"vehiculo_id": vid, "motivo_ingreso": "Vuelve"}).json()
+    o = client.post(f"/api/ordenes/{nueva['id']}/retomar-pendiente/{amort}", headers=ADMIN).json()
+    assert o["total"] == 120
+    assert client.get(f"/api/taller/salud/{vid}", headers=ADMIN).json()["pendientes"] == []
+
+
+def test_paquete_de_servicio():
+    p = client.post("/api/taller/paquetes", headers=ADMIN, json={
+        "nombre": "Cambio de aceite completo",
+        "items": [
+            {"tipo": "mano_obra", "descripcion": "Mano de obra cambio de aceite", "cantidad": 1, "precio_unitario": 10},
+            {"tipo": "servicio_externo", "descripcion": "Escaneo computarizado", "cantidad": 1, "precio_unitario": 15},
+        ],
+    })
+    assert p.status_code == 201 and p.json()["total"] == 25
+    assert client.post("/api/taller/paquetes", headers=MECANICO, json={"nombre": "x", "items": []}).status_code in (403, 422)
+    orden = _orden_nueva()
+    o = client.post(f"/api/ordenes/{orden['id']}/paquete/{p.json()['id']}", headers=ADMIN).json()
+    assert len(o["detalles"]) == 2 and o["total"] == 25
+    client.delete(f"/api/taller/paquetes/{p.json()['id']}", headers=ADMIN)
+
+
+def test_pago_por_transferencia_desde_el_enlace():
+    import io
+
+    from PIL import Image
+
+    client.patch("/api/taller/organizacion", headers=ADMIN, json={"banco_nombre": "Banco Pichincha", "banco_numero": "2200112233", "banco_tipo_cuenta": "corriente"})
+    orden = _orden_nueva()
+    client.post(f"/api/ordenes/{orden['id']}/detalles", headers=ADMIN, json={"tipo": "mano_obra", "descripcion": "Alineación", "cantidad": 1, "precio_unitario": 30})
+    token = client.post(f"/api/ordenes/{orden['id']}/enlace-seguimiento?enviar=false", headers=ADMIN).json()["url"].rsplit("/", 1)[1]
+    pub = client.get(f"/api/publico/orden/{token}").json()
+    assert pub["pago"]["numero"] == "2200112233" and pub["comprobante_enviado"] is False
+    assert pub["salud"]["puntaje"] >= 0
+
+    buf = io.BytesIO()
+    Image.new("RGB", (40, 40), "white").save(buf, format="PNG")
+    try:
+        r = client.post(f"/api/publico/orden/{token}/comprobante", files={"foto": ("c.png", buf.getvalue(), "image/png")})
+    except Exception:  # sin MinIO en el entorno de pruebas
+        return
+    if r.status_code == 503:
+        return
+    assert r.status_code == 200 and r.json()["comprobante_enviado"] is True

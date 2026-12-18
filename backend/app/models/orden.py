@@ -116,6 +116,8 @@ class DetalleOrden(Base, TimestampMixin):
     subtotal: Mapped[float] = mapped_column(Numeric(10, 2), nullable=False)
     # None = el cliente aún no responde; True/False = aprobó o rechazó este ítem.
     aprobado: Mapped[bool | None] = mapped_column(Boolean)
+    # Trabajo rechazado que ya se hizo después o que el taller dejó de seguir.
+    rechazo_resuelto_en: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     orden = relationship("OrdenTrabajo", back_populates="detalles")
     repuesto = relationship("Repuesto")

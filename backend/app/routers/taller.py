@@ -25,6 +25,7 @@ from app.models.tenant import Organizacion, Sucursal
 from app.models.usuario import Usuario
 from app.models.vehiculo import Vehiculo
 from app.schemas.comunes import UrlArchivo
+from app.services import whatsapp
 from app.services.enlaces import enlace_whatsapp
 from app.services.storage import subir_archivo
 
@@ -46,6 +47,11 @@ class OrganizacionOut(BaseModel):
     iva_pct: float
     comision_pct: float
     mensaje_pie: str | None = None
+    banco_nombre: str | None = None
+    banco_tipo_cuenta: str | None = None
+    banco_numero: str | None = None
+    banco_titular: str | None = None
+    banco_identificacion: str | None = None
 
 
 class OrganizacionUpdate(BaseModel):
@@ -57,6 +63,11 @@ class OrganizacionUpdate(BaseModel):
     iva_pct: float | None = None
     comision_pct: float | None = None
     mensaje_pie: str | None = None
+    banco_nombre: str | None = None
+    banco_tipo_cuenta: str | None = None
+    banco_numero: str | None = None
+    banco_titular: str | None = None
+    banco_identificacion: str | None = None
 
 
 @router.get("/organizacion", response_model=OrganizacionOut)
@@ -228,6 +239,21 @@ def marcar_recordatorio(vehiculo_id: int, org_id: int = Depends(get_current_tena
     db.commit()
 
 
+@router.post("/recordatorios/{vehiculo_id}/enviar")
+def enviar_recordatorio(vehiculo_id: int, org_id: int = Depends(get_current_tenant_id), db: Session = Depends(get_db)) -> dict:
+    """Envía solo el recordatorio si WhatsApp está configurado y el cliente autorizó mensajes."""
+    r = next((x for x in recordatorios_pendientes(db, org_id) if x.vehiculo_id == vehiculo_id), None)
+    if not r:
+        raise HTTPException(status_code=404, detail="Este vehículo no tiene recordatorio pendiente")
+    # Un recordatorio es publicidad del taller: la LOPDP exige el consentimiento del cliente.
+    enviado = r.acepta_comunicaciones and whatsapp.enviar(r.telefono, r.mensaje)
+    if enviado:
+        v = db.get(Vehiculo, vehiculo_id)
+        v.recordatorio_enviado_en = date.today()
+        db.commit()
+    return {"enviado": enviado, "whatsapp_url": r.whatsapp_url, "automatico_disponible": whatsapp.configurado()}
+
+
 # ------------------------------------------------------------ Atención
 class PendienteOut(BaseModel):
     tipo: str
@@ -316,6 +342,17 @@ def necesitan_atencion(
         items.append(PendienteOut(
             tipo="recordatorios", nivel="info", titulo=f"{recordatorios} cliente(s) para recordar su mantenimiento",
             detalle="Trae clientes de vuelta con un mensaje.", enlace="/recordatorios",
+        ))
+
+    from app.services.salud import trabajos_pendientes
+
+    pend = trabajos_pendientes(db, org_id)
+    if pend:
+        total = sum(float(d.subtotal) for d in pend)
+        autos = len({d.orden.vehiculo_id for d in pend})
+        items.append(PendienteOut(
+            tipo="pendientes", nivel="media", titulo=f"${total:,.0f} en trabajos que los clientes dejaron pendientes",
+            detalle=f"{autos} vehículo(s). Un mensaje a tiempo los recupera.", enlace="/recordatorios",
         ))
 
     bajas = (

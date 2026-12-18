@@ -1,7 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Check, CheckCircle2, Clock, MapPin, MessageCircle, Phone, Star, Wrench, X } from "lucide-react";
+import { Check, CheckCircle2, Clock, Copy, Landmark, MapPin, MessageCircle, Phone, Star, Upload, Wrench, X } from "lucide-react";
+import AntesDespues from "@/components/AntesDespues";
+import SaludGauge, { type NivelSalud } from "@/components/SaludGauge";
+import { lanzarConfeti } from "@/lib/confeti";
 import { api, ApiError } from "@/lib/api";
 import { formatoFecha, formatoFechaHora, formatoMoneda } from "@/lib/format";
 import { Plate, cn } from "@/components/ui";
@@ -45,6 +48,9 @@ interface Datos {
   calificacion: number | null;
   fotos: { tipo: string; url: string; descripcion: string | null; creado_en: string | null }[];
   inspeccion: { sistema: string; estado: string; observacion: string | null; foto_url: string | null }[];
+  pago: { banco: string | null; tipo_cuenta: string | null; numero: string; titular: string | null; identificacion: string | null } | null;
+  comprobante_enviado: boolean;
+  salud: { puntaje: number; nivel: NivelSalud; factores: { texto: string; tono: string }[] } | null;
 }
 
 const PUNTO: Record<string, string> = { bueno: "bg-emerald-500", revisar: "bg-amber-400", deficiente: "bg-red-500", requiere_reparacion: "bg-red-500" };
@@ -61,6 +67,8 @@ export default function Seguimiento({ token }: { token: string }) {
   const [estrellas, setEstrellas] = useState(0);
   const [fotoAbierta, setFotoAbierta] = useState<string | null>(null);
   const [gracias, setGracias] = useState<string | null>(null);
+  const [copiado, setCopiado] = useState<string | null>(null);
+  const [subiendo, setSubiendo] = useState(false);
 
   const cargar = useCallback(() => {
     api
@@ -93,6 +101,7 @@ export default function Seguimiento({ token }: { token: string }) {
       const rechazados = datos.items.filter((i) => !decision[i.id]).map((i) => i.id);
       setDatos(await api.post<Datos>(`/api/publico/orden/${token}/respuesta`, { aprobados, rechazados, comentario: comentario || null }));
       setGracias(aprobados.length ? "¡Listo! El taller ya recibió su aprobación y continúa con el trabajo." : "Gracias. El taller recibió su respuesta y se comunicará con usted.");
+      if (aprobados.length) lanzarConfeti();
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "No se pudo enviar su respuesta.");
     } finally {
@@ -105,10 +114,31 @@ export default function Seguimiento({ token }: { token: string }) {
     try {
       setDatos(await api.post<Datos>(`/api/publico/orden/${token}/calificar`, { estrellas, comentario: comentario || null }));
       setGracias("¡Gracias por su calificación! Nos ayuda a mejorar.");
+      if (estrellas >= 4) lanzarConfeti(60);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "No se pudo enviar la calificación.");
     } finally {
       setEnviando(false);
+    }
+  }
+
+  async function copiar(texto: string, clave: string) {
+    await navigator.clipboard.writeText(texto).catch(() => {});
+    setCopiado(clave);
+    window.setTimeout(() => setCopiado(null), 1600);
+  }
+
+  async function subirComprobante(archivo: File) {
+    setSubiendo(true);
+    try {
+      const fd = new FormData();
+      fd.append("foto", archivo);
+      setDatos(await api.postForm<Datos>(`/api/publico/orden/${token}/comprobante`, fd));
+      setGracias("Recibimos su comprobante. El taller lo verificará en breve. ¡Gracias!");
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "No se pudo subir el comprobante.");
+    } finally {
+      setSubiendo(false);
     }
   }
 
@@ -135,13 +165,13 @@ export default function Seguimiento({ token }: { token: string }) {
   const nombreAuto = [v.marca, v.modelo, v.anio].filter(Boolean).join(" ");
   const listo = ["listo_para_entregar", "completado"].includes(datos.estado);
   const entregado = datos.estado === "entregado";
-  const antes = datos.fotos.filter((f) => f.tipo !== "despues");
+  const antes = datos.fotos.filter((f) => f.tipo !== "despues" && f.tipo !== "comprobante");
   const despues = datos.fotos.filter((f) => f.tipo === "despues");
 
   return (
     <div className="min-h-screen bg-canvas pb-32">
       {/* Cabecera de marca */}
-      <header className="blueprint relative overflow-hidden bg-[#0d2a2c] px-5 pt-6 pb-24 text-white">
+      <header className="blueprint relative overflow-hidden bg-[#0d2a2c] px-5 pt-6 pb-28 text-white">
         <div className="mx-auto flex max-w-xl items-center gap-3">
           {datos.taller.logo_url ? (
             // eslint-disable-next-line @next/next/no-img-element
@@ -165,12 +195,13 @@ export default function Seguimiento({ token }: { token: string }) {
         <div className="mx-auto mt-8 max-w-xl">
           <p className="text-white/70">{datos.cliente_nombre ? `Hola, ${datos.cliente_nombre}` : "Hola"}</p>
           <h1 className="mt-1 font-display text-[2.6rem] leading-[0.95] font-semibold tracking-tight">{datos.estado_titulo}</h1>
-          <p className="mt-2 text-white/70">
+          {/* En el celular la placa ocupa la derecha: el nombre del auto se acomoda a su izquierda. */}
+          <p className="mt-2 pr-[11.5rem] text-white/70 sm:pr-0">
             {nombreAuto || "Su vehículo"}
             {v.color ? ` · ${v.color}` : ""}
           </p>
         </div>
-        <div className="stamp absolute -right-3 bottom-8 opacity-95 sm:right-10">
+        <div className="stamp absolute -right-3 bottom-[4.6rem] opacity-95 sm:right-10">
           <Plate placa={v.placa} size="lg" />
         </div>
       </header>
@@ -229,6 +260,20 @@ export default function Seguimiento({ token }: { token: string }) {
             )}
           </div>
         </section>
+
+        {datos.salud && (
+          <section className="flex items-center gap-4 rounded-2xl border border-line bg-surface p-5">
+            <SaludGauge puntaje={datos.salud.puntaje} nivel={datos.salud.nivel} tam={120} className="shrink-0" />
+            <div className="min-w-0">
+              <h2 className="font-display text-xl font-semibold">Salud de su vehículo</h2>
+              <ul className="mt-1 space-y-1 text-[0.87rem] text-ink-2">
+                {datos.salud.factores.slice(0, 3).map((f, i) => (
+                  <li key={i}>• {f.texto}</li>
+                ))}
+              </ul>
+            </div>
+          </section>
+        )}
 
         {listo && (
           <section className="rise rounded-2xl bg-brand p-5 text-brand-ink shadow-card">
@@ -297,6 +342,12 @@ export default function Seguimiento({ token }: { token: string }) {
         {datos.fotos.length > 0 && (
           <section className="rounded-2xl border border-line bg-surface p-5">
             <h2 className="font-display text-xl font-semibold">Fotos</h2>
+            {antes.some((f) => f.tipo === "antes") && despues.length > 0 && (
+              <div className="mt-3">
+                <p className="mb-2 text-[0.87rem] text-ink-3">Desliza para comparar</p>
+                <AntesDespues antes={antes.find((f) => f.tipo === "antes")!.url} despues={despues[0].url} />
+              </div>
+            )}
             {[["Durante el servicio", antes], ["Al terminar", despues]].map(([titulo, lista]) =>
               (lista as Datos["fotos"]).length ? (
                 <div key={titulo as string} className="mt-3">
@@ -382,6 +433,48 @@ export default function Seguimiento({ token }: { token: string }) {
                 maxLength={1000}
                 className="mt-4 min-h-20 w-full rounded-xl border border-line-strong bg-surface p-3 text-[0.93rem] focus:border-brand focus:outline-none"
               />
+            )}
+          </section>
+        )}
+
+        {datos.pago && (
+          <section className="rounded-2xl border border-line bg-surface p-5">
+            <h2 className="flex items-center gap-2 font-display text-xl font-semibold">
+              <Landmark className="size-5 text-brand-text" /> Pagar por transferencia
+            </h2>
+            <p className="text-[0.87rem] text-ink-3">Saldo: <b className="text-ink">{formatoMoneda(datos.saldo_pendiente)}</b></p>
+            <dl className="mt-3 divide-y divide-line rounded-xl border border-line">
+              {[
+                ["Banco", datos.pago.banco],
+                ["Cuenta", [datos.pago.tipo_cuenta, datos.pago.numero].filter(Boolean).join(" · ")],
+                ["Titular", datos.pago.titular],
+                ["Cédula / RUC", datos.pago.identificacion],
+                ["Monto", formatoMoneda(datos.saldo_pendiente)],
+              ]
+                .filter(([, v]) => v)
+                .map(([k, v]) => (
+                  <div key={k} className="flex items-center gap-3 px-3 py-2.5">
+                    <dt className="w-24 shrink-0 text-[0.87rem] text-ink-3">{k}</dt>
+                    <dd className="min-w-0 flex-1 truncate font-semibold">{v}</dd>
+                    <button
+                      onClick={() => copiar(k === "Cuenta" ? datos.pago!.numero : k === "Monto" ? datos.saldo_pendiente.toFixed(2) : String(v), k!)}
+                      className="flex items-center gap-1 rounded-lg px-2 py-1 text-[0.8rem] font-semibold text-brand-text hover:bg-brand-soft"
+                      aria-label={`Copiar ${k}`}
+                    >
+                      {copiado === k ? <Check className="size-3.5" /> : <Copy className="size-3.5" />} {copiado === k ? "Copiado" : "Copiar"}
+                    </button>
+                  </div>
+                ))}
+            </dl>
+            {datos.comprobante_enviado ? (
+              <p className="mt-3 flex items-center gap-2 rounded-xl bg-ok-soft px-3 py-2.5 font-semibold text-ok">
+                <CheckCircle2 className="size-5" /> Comprobante recibido. El taller lo está verificando.
+              </p>
+            ) : (
+              <label className="mt-3 flex h-12 cursor-pointer items-center justify-center gap-2 rounded-xl border-2 border-dashed border-brand font-semibold text-brand-text hover:bg-brand-soft">
+                <Upload className="size-5" /> {subiendo ? "Subiendo…" : "Ya transferí: subir foto del comprobante"}
+                <input type="file" accept="image/*" className="sr-only" disabled={subiendo} onChange={(e) => e.target.files?.[0] && subirComprobante(e.target.files[0])} />
+              </label>
             )}
           </section>
         )}

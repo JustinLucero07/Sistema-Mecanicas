@@ -45,6 +45,7 @@ TABLAS_AUDITADAS = {
     "comisiones",
     "registros_tiempo",
     "documentos_vehiculo",
+    "paquetes_servicio",
 }
 CAMPOS_SECRETOS = {"password_hash"}
 CAMPOS_IGNORADOS = {"creado_en", "actualizado_en"}

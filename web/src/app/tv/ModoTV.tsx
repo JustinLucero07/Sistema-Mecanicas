@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { Maximize, Timer, Wrench } from "lucide-react";
 import { api } from "@/lib/api";
+import { conSucursal } from "@/lib/sucursal";
 import type { OrdenTrabajo } from "@/lib/types";
 import WorkshopBoard, { diasEnTaller } from "@/components/WorkshopBoard";
 import CountUp from "@/components/CountUp";
@@ -17,14 +18,17 @@ export default function ModoTV() {
   const [taller, setTaller] = useState<string>("");
   const [ahora, setAhora] = useState<Date | null>(null);
   const [sinSesion, setSinSesion] = useState(false);
+  const [ranking, setRanking] = useState<{ mecanico_id: number; nombre: string; horas: number; ordenes_entregadas: number; calificacion_promedio: number | null }[]>([]);
 
   const cargar = useCallback(() => {
     if (!localStorage.getItem("token")) {
       setSinSesion(true);
       return;
     }
-    api.get<OrdenTrabajo[]>("/api/ordenes?abiertas=true").then((o) => setOrdenes(o.filter((x) => !CERRADAS.includes(x.estado)))).catch(() => {});
+    api.get<OrdenTrabajo[]>(conSucursal("/api/ordenes?abiertas=true")).then((o) => setOrdenes(o.filter((x) => !CERRADAS.includes(x.estado)))).catch(() => {});
     api.get<{ nombre: string }>("/api/taller/organizacion").then((o) => setTaller(o.nombre)).catch(() => {});
+    // Solo administración y finanzas pueden ver la productividad; si no, el ranking no aparece.
+    api.get<typeof ranking>("/api/reportes/productividad?dias=30").then((r) => setRanking(r.filter((x) => x.horas > 0 || x.ordenes_entregadas > 0).slice(0, 3))).catch(() => {});
   }, []);
 
   useEffect(() => {
@@ -97,6 +101,23 @@ export default function ModoTV() {
           </button>
         </div>
       </header>
+
+      {ranking.length > 0 && (
+        <section className="mb-6 flex flex-wrap items-stretch gap-3">
+          <div className="flex items-center rounded-2xl bg-white/5 px-5 font-display text-2xl font-semibold text-white/70">Ranking del mes</div>
+          {ranking.map((m, i) => (
+            <div key={m.mecanico_id} className="rise flex items-center gap-3 rounded-2xl bg-white/[0.07] py-2.5 pr-6 pl-3 ring-1 ring-white/10" style={{ animationDelay: `${i * 120}ms` }}>
+              <span className="text-4xl" aria-hidden>{["🥇", "🥈", "🥉"][i]}</span>
+              <div>
+                <p className="text-xl font-semibold">{m.nombre.split(" ")[0]}</p>
+                <p className="text-white/60">
+                  {m.horas} h · {m.ordenes_entregadas} entregados{m.calificacion_promedio ? ` · ${m.calificacion_promedio}★` : ""}
+                </p>
+              </div>
+            </div>
+          ))}
+        </section>
+      )}
 
       {trabajando.length > 0 && (
         <section className="mb-6 flex flex-wrap gap-3">

@@ -4,14 +4,16 @@
 
 ## Sigue pendiente
 
-| Pendiente | Por qué no se hizo |
+Actualizado el 18 de diciembre de 2026.
+
+| Pendiente | Estado |
 | --- | --- |
-| Facturación electrónica SRI | Requiere el certificado de firma electrónica (.p12) de cada taller, firma XAdES-BES y pruebas en el ambiente de pruebas del SRI. Conviene hacerlo con el certificado real en mano. |
-| Notificaciones push en el teléfono | Requiere crear un proyecto en Firebase (Android) y certificados de Apple. Hoy los avisos llegan a la campana de la app y de la web. |
-| Envío automático de WhatsApp | Hoy el sistema prepara el mensaje y el taller lo envía desde su WhatsApp con un toque. El envío automático necesita la API de WhatsApp Business (cuenta verificada de Meta y costo por mensaje). |
-| Dictado por voz propio | Se usa el micrófono del teclado del teléfono, que ya dicta en español sin permisos extra. |
-| Modelo YOLO de placas | Sin entrenar; la lectura por foto sigue respondiendo 503. |
-| Filtro por sucursal en las pantallas | Las órdenes ya se guardan con su sucursal y la API filtra por `sucursal_id`; falta el selector en la interfaz. |
+| Facturación electrónica SRI | En espera del certificado de firma electrónica (.p12) del taller para firmar (XAdES-BES) y probar en el ambiente de pruebas del SRI. |
+| Avisos con la app cerrada | Ya hay avisos en la barra del teléfono mientras la app está abierta o en segundo plano. Con la app cerrada del todo hace falta Firebase Cloud Messaging (proyecto de Firebase y certificado APNs de Apple). |
+| WhatsApp automático | Implementado con la API oficial de WhatsApp Business. Para activarlo falta la cuenta de Meta verificada, el token y la plantilla aprobada (`deploy/.env.example`). |
+| Fotos reales de placas ecuatorianas | El detector está entrenado con 6 176 fotos públicas de placas (cualquier país). Sumar 200-500 fotos reales de placas de Ecuador, etiquetadas en Roboflow, lo afinaría más: el proceso está en el README. |
+
+Resuelto en esta ronda: selector de sucursal en la web, dictado por voz en la app, avisos del sistema en el teléfono, envío automático por WhatsApp (opcional), detector de placas entrenado y lectura adaptada al formato ecuatoriano.
 
 
 Análisis del código al 16 de diciembre de 2026. El README solo describe la **Fase 1 (MVP)**; el resto de fases se dedujo del modelo de datos, que ya tiene tablas para funciones que aún no tienen pantalla.

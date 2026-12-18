@@ -7,13 +7,13 @@ orden. Nada de cédula, teléfono ni otras órdenes.
 
 from datetime import datetime, timezone
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, UploadFile
 from sqlalchemy.orm import Session
 
 from app.database import get_db
-from app.models.base import EstadoOrden, MotivoMovimientoInventario, TipoDetalleOrden, TipoMovimientoInventario
+from app.models.base import EstadoOrden, MotivoMovimientoInventario, RolUsuario, TipoDetalleOrden, TipoFoto, TipoMovimientoInventario
 from app.models.inventario import MovimientoInventario, Repuesto
-from app.models.orden import OrdenTrabajo
+from app.models.orden import Foto, OrdenTrabajo
 from app.models.tenant import Organizacion
 from app.schemas.publico import (
     CalificacionIn,
@@ -27,6 +27,8 @@ from app.schemas.publico import (
 )
 from app.services.enlaces import enlace_whatsapp
 from app.services.notificaciones import ROLES_RECEPCION, notificar
+from app.services.salud import salud_vehiculo
+from app.services.storage import subir_archivo
 
 router = APIRouter(prefix="/api/publico", tags=["publico"])
 
@@ -138,6 +140,16 @@ def _armar(db: Session, orden: OrdenTrabajo) -> SeguimientoOut:
             PuntoInspeccionPublico(sistema=d.sistema, estado=d.estado.value, observacion=d.observacion, foto_url=d.foto_url)
             for d in (inspeccion.detalles if inspeccion else [])
         ],
+        pago=(
+            {
+                "banco": org.banco_nombre, "tipo_cuenta": org.banco_tipo_cuenta, "numero": org.banco_numero,
+                "titular": org.banco_titular, "identificacion": org.banco_identificacion,
+            }
+            if org.banco_numero and orden.saldo_pendiente > 0 and orden.estado != EstadoOrden.CANCELADO
+            else None
+        ),
+        comprobante_enviado=any(f.tipo == TipoFoto.COMPROBANTE for f in orden.fotos),
+        salud=(lambda s: {"puntaje": s.puntaje, "nivel": s.nivel, "factores": s.factores})(salud_vehiculo(db, v)) if v else None,
     )
 
 
@@ -223,6 +235,27 @@ def calificar(token: str, payload: CalificacionIn, db: Session = Depends(get_db)
     notificar(
         db, orden.organizacion_id, "calificacion", f"{estrellas} {orden.vehiculo.placa if orden.vehiculo else ''}",
         payload.comentario, f"/ordenes/{orden.id}", roles=ROLES_RECEPCION,
+    )
+    db.commit()
+    db.refresh(orden)
+    return _armar(db, orden)
+
+
+@router.post("/orden/{token}/comprobante", response_model=SeguimientoOut)
+async def subir_comprobante(token: str, foto: UploadFile, db: Session = Depends(get_db)) -> SeguimientoOut:
+    """El cliente sube la foto de su transferencia; caja la verifica y registra el pago."""
+    orden = _orden_por_token(db, token)
+    if orden.saldo_pendiente <= 0:
+        raise HTTPException(status_code=400, detail="Esta orden no tiene saldo pendiente")
+    if sum(1 for f in orden.fotos if f.tipo == TipoFoto.COMPROBANTE) >= 5:
+        raise HTTPException(status_code=400, detail="Ya se recibieron varios comprobantes. Comuníquese con el taller.")
+    url = subir_archivo(await foto.read(), carpeta=f"ordenes/{orden.id}/comprobantes")
+    db.add(Foto(orden_id=orden.id, tipo=TipoFoto.COMPROBANTE, url=url, descripcion="Comprobante enviado por el cliente"))
+    notificar(
+        db, orden.organizacion_id, "comprobante",
+        f"💸 Comprobante de pago: {orden.vehiculo.placa if orden.vehiculo else orden.numero_orden}",
+        f"Saldo de la orden: ${orden.saldo_pendiente:,.2f}. Verifícalo y registra el pago.",
+        f"/ordenes/{orden.id}", roles=ROLES_RECEPCION + (RolUsuario.CAJERO, RolUsuario.CONTABILIDAD),
     )
     db.commit()
     db.refresh(orden)

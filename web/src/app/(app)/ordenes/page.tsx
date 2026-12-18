@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { ClipboardList } from "lucide-react";
 import { api, ApiError } from "@/lib/api";
+import { conSucursal } from "@/lib/sucursal";
 import { estadoOrden, formatoFecha, formatoMoneda, nombreCliente, nombreVehiculo } from "@/lib/format";
 import type { OrdenTrabajo } from "@/lib/types";
 import { Alert, Badge, ButtonLink, Card, EmptyState, PageHeader, Plate, Skeleton, Tabs, Td, Th } from "@/components/ui";
@@ -21,7 +22,7 @@ export default function OrdenesPage() {
 
   useEffect(() => {
     api
-      .get<OrdenTrabajo[]>("/api/ordenes")
+      .get<OrdenTrabajo[]>(conSucursal("/api/ordenes"))
       .then(setOrdenes)
       .catch((err) => setError(err instanceof ApiError ? err.message : "No se pudieron cargar las órdenes."));
   }, []);

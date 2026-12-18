@@ -33,7 +33,7 @@ export default function Documento({ ordenId, tipo }: { ordenId: number; tipo: ke
     Promise.all([
       api.get<OrdenTrabajo>(`/api/ordenes/${ordenId}`),
       api.get<Org>("/api/taller/organizacion"),
-      api.post<EnlaceCliente>(`/api/ordenes/${ordenId}/enlace-seguimiento`),
+      api.post<EnlaceCliente>(`/api/ordenes/${ordenId}/enlace-seguimiento?enviar=false`),
     ])
       .then(async ([o, g, enlace]) => {
         setOrden(o);

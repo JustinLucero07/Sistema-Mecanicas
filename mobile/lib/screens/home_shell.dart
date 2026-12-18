@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import '../glass.dart';
 import '../services/api_client.dart';
+import '../services/avisos_sistema.dart';
 import '../theme.dart';
 import 'agenda_screen.dart';
 import 'clientes_screen.dart';
@@ -33,7 +34,11 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     // Reenvía cada tanto los cambios que quedaron en cola por falta de señal.
-    _sync = Timer.periodic(const Duration(seconds: 20), (_) => _sincronizar());
+    _sync = Timer.periodic(const Duration(seconds: 20), (_) {
+      _sincronizar();
+      AvisosSistema.instancia.revisar();
+    });
+    AvisosSistema.instancia.iniciar().then((_) => AvisosSistema.instancia.revisar());
   }
 
   @override

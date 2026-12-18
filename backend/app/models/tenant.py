@@ -24,6 +24,12 @@ class Organizacion(Base, TimestampMixin):
     iva_pct: Mapped[float] = mapped_column(Numeric(5, 2), default=15, server_default="15")
     comision_pct: Mapped[float] = mapped_column(Numeric(5, 2), default=10, server_default="10")  # sobre mano de obra
     mensaje_pie: Mapped[str | None] = mapped_column(String(255))  # se imprime al pie de órdenes y proformas
+    # Datos para que el cliente pague por transferencia desde su enlace.
+    banco_nombre: Mapped[str | None] = mapped_column(String(80))
+    banco_tipo_cuenta: Mapped[str | None] = mapped_column(String(20))  # ahorros, corriente
+    banco_numero: Mapped[str | None] = mapped_column(String(40))
+    banco_titular: Mapped[str | None] = mapped_column(String(150))
+    banco_identificacion: Mapped[str | None] = mapped_column(String(20))
 
     sucursales = relationship("Sucursal", back_populates="organizacion", cascade="all, delete-orphan")
     usuarios = relationship("Usuario", back_populates="organizacion")

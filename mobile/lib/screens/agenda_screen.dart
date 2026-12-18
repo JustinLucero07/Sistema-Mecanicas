@@ -159,12 +159,16 @@ class _AgendaScreenState extends State<AgendaScreen> {
   Future<void> _recordar(Map<String, dynamic> cita) async {
     try {
       final r = await apiClient.get(
-        '/api/agenda/citas/${cita['id']}/recordatorio',
+        '/api/agenda/citas/${cita['id']}/recordatorio?enviar=true',
       );
-      await launchUrl(
-        Uri.parse(r['whatsapp_url']),
-        mode: LaunchMode.externalApplication,
-      );
+      if (r['enviado'] == true) {
+        if (mounted) avisar(context, 'Recordatorio enviado por WhatsApp.');
+      } else {
+        await launchUrl(
+          Uri.parse(r['whatsapp_url']),
+          mode: LaunchMode.externalApplication,
+        );
+      }
     } catch (e) {
       if (mounted) {
         avisar(

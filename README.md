@@ -8,7 +8,7 @@ Plataforma SaaS profesional, moderna y escalable para la gestión operativa y fi
 
 - **Arquitectura SaaS Multi-Tenant Nativa**: Aislamiento estricto de datos por organización (`organization_id`) y soporte para múltiples sucursales (`sucursales`).
 - **Ficha Clínica del Vehículo & Línea de Tiempo (Timeline)**: Registro inmutable de intervenciones mecánicas, kilometraje, diagnósticos, repuestos reemplazados, mecánicos asignados y costos.
-- **Identificación por placa**: la app envía la foto al servidor, que detecta la placa (YOLO) y la lee (OCR). La placa leída siempre se muestra para confirmarla o corregirla antes de buscar. **Pendiente:** el modelo YOLO aún no está entrenado ni instalado (`PLATE_MODEL_PATH`); hasta entonces la lectura por foto responde 503 y la placa se escribe a mano. No hay reconocimiento en el teléfono.
+- **Identificación por placa**: la app envía la foto al servidor, que detecta la placa (YOLO11s entrenado, `backend/models/placas-ecuador.pt`) y la lee (EasyOCR + reglas del formato ecuatoriano: franja "ECUADOR", provincia, corrección O/0, I/1…). La placa leída siempre se muestra para confirmarla o corregirla. Requiere la imagen `Dockerfile.ml`; ver "Reconocimiento de placas" abajo.
 - **Órdenes de Trabajo (Workflow)**: Estados de reparación (Recepción, Diagnóstico, Esperando aprobación, Esperando repuestos, En reparación, Control de calidad, Listo para entregar, Entregado, Cancelado), desglose de mano de obra y repuestos, control de saldos, firma del cliente en pantalla al recibir y al entregar, y orden, proforma y calcomanía QR imprimibles.
 - **Recepción 360° & Checklist Visual**: Nivel de combustible, accesorios, croquis de la carrocería donde se marcan rayones, golpes y abolladuras con un toque, e inspección multipunto en semáforo.
 - **Inventario y Kardex Automatizado**: Repuestos con SKU, código de barras, stock mínimo, precio y deducción automática de existencias al utilizarse en órdenes de trabajo.
@@ -138,6 +138,27 @@ flutter run --dart-define=API_URL=http://10.0.2.2:8010   # Emulador Android
 ```
 
 ---
+
+### 5. Reconocimiento de placas (opcional)
+
+El detector ya viene entrenado en `backend/models/placas-ecuador.pt`. Para volver a entrenarlo (por ejemplo, sumando fotos propias de placas ecuatorianas):
+
+```bash
+cd backend
+uv venv --python 3.12 .venv-ml && uv pip install --python .venv-ml/bin/python -r requirements-ml.txt
+.venv-ml/bin/python ml/preparar_datos.py      # baja el dataset público (CC BY 4.0) y suma ml/datos/extra/*
+.venv-ml/bin/python ml/entrenar_placas.py     # ~1 h con GPU NVIDIA de 8 GB
+.venv-ml/bin/python ml/evaluar_lectura.py     # mide la lectura en placas ecuatorianas sintéticas
+```
+
+Para sumar fotos reales: etiquétalas en Roboflow (una clase, "placa"), exporta en formato **YOLOv8** dentro de `backend/ml/datos/extra/<nombre>/` y repite los tres pasos.
+
+Fuente de datos: *License Plate Object Detection* (Roboflow / Augmented Startups), publicado en Hugging Face por keremberke, licencia CC BY 4.0.
+
+### Problemas comunes
+
+- **`flutter run -d linux` falla con "non-existent path /usr/include/webp"**: es una caché vieja de CMake. Bórrala con `rm -rf mobile/build/linux` y vuelve a correr.
+- **El login no funciona**: revisa que la API corra en el puerto **8010** (otro proyecto puede ocupar el 8001) y que `web/.env.local` diga `NEXT_PUBLIC_API_URL=http://localhost:8010`.
 
 ## 🔑 Credenciales de Prueba (solo desarrollo)
 

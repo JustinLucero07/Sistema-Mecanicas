@@ -4,6 +4,8 @@ backend/__pycache__/
 backend/**/__pycache__/
 backend/.env
 backend/models/*.pt
+# El detector de placas entrenado sí se versiona (~19 MB): lo necesita Dockerfile.ml.
+!backend/models/placas-ecuador.pt
 *.pyc
 
 # Web (Next.js)
@@ -31,3 +33,7 @@ backend/.pytest_cache/
 mobile/android/key.properties
 *.jks
 *.dump
+
+# Entrenamiento de placas: datos y corridas (se regeneran con los scripts de backend/ml)
+backend/ml/datos/
+backend/ml/runs/

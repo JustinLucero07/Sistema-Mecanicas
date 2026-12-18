@@ -133,6 +133,8 @@ class EnlaceClienteOut(BaseModel):
     mensaje: str
     whatsapp_url: str
     telefono: str | None = None
+    # True si el sistema ya lo envió solo por la API de WhatsApp Business.
+    enviado: bool = False
 
 
 class CronometroIn(BaseModel):

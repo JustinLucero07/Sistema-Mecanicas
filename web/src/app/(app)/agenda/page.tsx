@@ -154,8 +154,11 @@ function AgendaInterna() {
   async function recordar(c: Cita) {
     const ventana = window.open("", "_blank");
     try {
-      const r = await api.get<{ whatsapp_url: string }>(`/api/agenda/citas/${c.id}/recordatorio`);
-      if (ventana) ventana.location.href = r.whatsapp_url;
+      const r = await api.get<{ whatsapp_url: string; enviado: boolean }>(`/api/agenda/citas/${c.id}/recordatorio?enviar=true`);
+      if (r.enviado) {
+        ventana?.close();
+        toast.ok("Recordatorio enviado por WhatsApp.");
+      } else if (ventana) ventana.location.href = r.whatsapp_url;
     } catch {
       ventana?.close();
       toast.error("No se pudo preparar el mensaje.");

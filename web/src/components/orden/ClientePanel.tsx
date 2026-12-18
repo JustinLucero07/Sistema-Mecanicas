@@ -28,9 +28,15 @@ export default function ClientePanel({ orden, onCambio }: { orden: OrdenTrabajo;
     const ventana = window.open("", "_blank");
     try {
       const enlace = await api.post<EnlaceCliente>(`/api/ordenes/${orden.id}/${ruta}`);
+      onCambio(await api.get<OrdenTrabajo>(`/api/ordenes/${orden.id}`));
+      if (enlace.enviado) {
+        // El servidor ya lo envió por la API de WhatsApp Business.
+        ventana?.close();
+        toast.ok("Mensaje enviado al cliente por WhatsApp.");
+        return;
+      }
       if (ventana) ventana.location.href = enlace.whatsapp_url;
       else window.open(enlace.whatsapp_url, "_blank");
-      onCambio(await api.get<OrdenTrabajo>(`/api/ordenes/${orden.id}`));
       toast.ok(enlace.telefono ? exito : `${exito} El cliente no tiene celular registrado: elige el contacto en WhatsApp.`);
     } catch (err) {
       ventana?.close();
@@ -43,7 +49,7 @@ export default function ClientePanel({ orden, onCambio }: { orden: OrdenTrabajo;
   async function copiar() {
     setOcupado("copiar");
     try {
-      const enlace = await api.post<EnlaceCliente>(`/api/ordenes/${orden.id}/enlace-seguimiento`);
+      const enlace = await api.post<EnlaceCliente>(`/api/ordenes/${orden.id}/enlace-seguimiento?enviar=false`);
       await navigator.clipboard.writeText(enlace.url);
       onCambio(await api.get<OrdenTrabajo>(`/api/ordenes/${orden.id}`));
       toast.ok("Enlace copiado.");
